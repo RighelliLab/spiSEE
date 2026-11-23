@@ -107,7 +107,17 @@ library(SpaceTrooper)
 
 dir <- system.file("extdata", "CosMx_DBKero_Tiny", package = "SpaceTrooper")
 spe <- readCosmxSPE(dirName = dir, sampleName = "DBKero")
+```
+
+`spatialPerCellQC()` computes the per-cell quality metrics. It currently
+prints deprecation messages from scuttle functions that SpaceTrooper calls
+internally; they are hidden here until SpaceTrooper is updated.
+
+```{r qc-metrics, warning = FALSE}
 spe <- spatialPerCellQC(spe)
+```
+
+```{r read-rest}
 spe <- readAndAddPolygonsToSPE(spe)
 
 labels <- read.delim(file.path(dir, "labels_tiny.tsv"))

@@ -93,9 +93,12 @@ length(unique(spe$fov))
 
 `spatialPerCellQC()` adds per-cell metrics: total counts, detected genes,
 cell area in µm², aspect ratio, distance to the FOV border, and the ratio
-of negative-control counts. Cells with no counts are removed.
+of negative-control counts. Cells with no counts are removed. The
+function currently prints deprecation messages from scuttle functions that
+SpaceTrooper calls internally; they are hidden here until SpaceTrooper is
+updated.
 
-```{r qc}
+```{r qc, warning = FALSE}
 spe <- spatialPerCellQC(spe)
 summary(spe$Area_um)
 ```
