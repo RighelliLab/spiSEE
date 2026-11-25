@@ -121,7 +121,7 @@ setMethod(".defineInterface", "SpatialPlotPanel", function(x, se, select_info) {
             choices = .highlightChoices(se, .resolveColorBy(x, se)),
             selected = x@Highlight, multiple = TRUE),
         shiny::checkboxInput(paste0(enc, "_UsePolygons"),
-                            "Draw cell polygons (slow on large regions)",
+                            "Draw cell polygons (slower on large regions)",
             value = isTRUE(x@UsePolygons)),
         shiny::sliderInput(paste0(enc, "_PointSize"), "Point size:", min = 0.1,
                             max = 3,
