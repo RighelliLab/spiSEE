@@ -31,6 +31,20 @@ setMethod(".exportOutput", "SVGPanel",
     f
 })
 
+#' @rdname RegionExpressionPanel
+#' @export
+setMethod(".exportOutput", "RegionExpressionPanel",
+            function(x, se, all_memory, all_contents) {
+    res <- .expressionResultOf(x, se)
+    files <- .exportPlotFile(res$plot, paste0(.getEncodedName(x), ".pdf"))
+    if (!is.null(res$table)) {
+        f <- paste0(.getEncodedName(x), ".csv")
+        utils::write.csv(res$table, f, row.names = FALSE)
+        files <- c(files, f)
+    }
+    files
+})
+
 #' @rdname RegionComparePanel
 #' @export
 setMethod(".exportOutput", "RegionComparePanel",

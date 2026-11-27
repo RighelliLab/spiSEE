@@ -10,6 +10,14 @@
   cell-type composition, cell-type co-occurrence (neighbours of one cell
   type, or the pairs that differ most; log2 observed / expected with the
   observed counts) and Moran's I ranks of the same genes.
+* New `RegionExpressionPanel`: expression of chosen genes in any number
+  of regions (saved regions, the current selection, the whole section),
+  as a dot plot (mean log-expression and % of cells expressing) or as
+  violins of the per-cell log-expression; export as PDF and CSV. Part of
+  the analysis layout.
+* Default cell-type column: never a TRUE/FALSE flag (such as
+  `low_QScore`) or an id column; these stay available in the menus.
+* `spiSEE(regions = ...)` also works with a custom `initial` layout.
 * `SpatialPlotPanel`: `Highlight` shows chosen categories in colour and
   the others in grey; category colours no longer change with the
   selection.

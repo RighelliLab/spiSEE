@@ -108,3 +108,11 @@ setClass("RegionComparePanel", contains = "SpatialPanelBase",
         LabelCol = "character", K = "integer", TopN = "integer",
         IdsA = "character", IdsB = "character",
         ComputeTrigger = "character"))
+
+#' @inheritParams SpatialMapPanel
+#' @rdname RegionExpressionPanel
+#' @export
+setClass("RegionExpressionPanel", contains = "SpatialPanelBase",
+    slots = c(Regions = "character", Genes = "character",
+        PlotType = "character", RegionIds = "character",
+        ComputeTrigger = "character"))

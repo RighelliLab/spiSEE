@@ -94,7 +94,8 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
 # Panel types offered in "Organize panels" in addition to the initial ones.
 .extraPanels <- function(spe) {
     extra <- list(SpatialPlotPanel(), SpatialQCPanel(), SpatialStatsPanel(),
-        SVGPanel(), SpatialNichePanel(), RegionComparePanel())
+        SVGPanel(), SpatialNichePanel(), RegionComparePanel(),
+        RegionExpressionPanel())
     if (.selectionUnit(spe) == "fov") extra <- c(extra,
         list(FOVZoomPanel(), FOVStatsPanel()))
     extra
@@ -135,7 +136,10 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
         SpatialNichePanel(LabelCol = lab, Selection = selection),
         RegionComparePanel(RegionA = if (length(regions)) names(regions)[1]
                                     else .REGION_CURRENT,
-                            LabelCol = lab, Selection = selection))
+                            LabelCol = lab, Selection = selection),
+        RegionExpressionPanel(Regions = c(if (length(regions)) names(regions)
+                                        else .REGION_CURRENT, .REGION_WHOLE),
+            Genes = utils::head(.geneChoices(spe), 3), Selection = selection))
 }
 
 # Most expressed first, so the default gene of a panel shows something.

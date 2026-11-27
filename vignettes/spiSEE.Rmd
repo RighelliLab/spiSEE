@@ -175,7 +175,7 @@ panels <- data.frame(
     Panel = c("`SpatialMapPanel`", "`SpatialPlotPanel`", "`SpatialQCPanel`",
                 "`FOVZoomPanel` (CosMx)", "`FOVStatsPanel` (CosMx)",
                 "`SpatialStatsPanel`", "`SVGPanel`", "`SpatialNichePanel`",
-                "`RegionComparePanel`"),
+                "`RegionComparePanel`", "`RegionExpressionPanel`"),
     Shows = c(
         "the tissue as FOV tiles (CosMx) or cells; region selection",
         "cells or polygons coloured by an annotation, a QC metric or a gene",
@@ -188,7 +188,9 @@ panels <- data.frame(
                 "gene in a linked spatial plot"),
         "niches, neighbourhood composition and entropy, spatial domains",
         paste("saved regions, and two regions (or one and the whole",
-                "section) compared, see below")),
+                "section) compared, see below"),
+        paste("expression of chosen genes in any number of regions (dot",
+                "plot or violins)")),
     `Main parameters` = c(
         "saved regions (`SavedRegions`)",
         "`ColorBy`, `Highlight`, `UsePolygons`, `PointSize`",
@@ -196,7 +198,8 @@ panels <- data.frame(
         "`ColorBy`", "—", "`PlotType`, `Genes`, `LabelCol`, `K`, `Alpha`",
         "`TopN`, `K`, `LinkedPanel`",
         "`PlotType`, `LabelCol`, `K`, `NNiches`, `Lambda`",
-        "`RegionA`, `RegionB`, `Statistic`, `FocusType`, `LabelCol`, `K`"),
+        "`RegionA`, `RegionB`, `Statistic`, `FocusType`, `LabelCol`, `K`",
+        "`Regions`, `Genes`, `PlotType`"),
     check.names = FALSE)
 knitr::kable(panels)
 ```
@@ -252,6 +255,11 @@ cells, so regions of different size can be compared. The number of
 observed pairs is printed next to each label: ratios resting on a few
 pairs are noisy. The whole section contains every region, so a comparison
 with it describes how a region differs; it is not a statistical test.
+
+The *Region Expression* panel shows the expression of chosen genes in any
+number of regions (saved regions, the current selection, the whole
+section): as a dot plot of the mean log-expression and the percentage of
+cells expressing each gene, or as violins of the per-cell log-expression.
 
 ```{r regions, eval = FALSE}
 app <- spiSEE(spe, regions = list(left = c("1", "2"), right = c("3", "4")))

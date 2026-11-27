@@ -486,6 +486,11 @@ setMethod(".createObservers", "SpatialMapPanel",
                             pObjects$memory[[target]])
         .spatialUpdate(target, rObjects)
     }
+    is_expr <- vapply(pObjects$memory, methods::is, logical(1),
+                    "RegionExpressionPanel")
+    for (target in names(pObjects$memory)[is_expr])
+        .updateExpressionRegions(session, target, saved,
+                                    pObjects$memory[[target]])
     invisible(NULL)
 }
 

@@ -113,7 +113,8 @@ clearSpatialCache <- function(dir = spatialCacheDir()) {
     SVGPanel          = c("TopN", "K", "Selection"),
     SpatialNichePanel = c("LabelCol", "K", "NNiches", "Lambda", "Selection"),
     RegionComparePanel = c("Statistic", "FocusType", "LabelCol", "K", "TopN",
-                            "RegionA", "RegionB", "IdsA", "IdsB"))
+                            "RegionA", "RegionB", "IdsA", "IdsB"),
+    RegionExpressionPanel = c("Regions", "Genes", "PlotType", "RegionIds"))
 
 .computeKey <- function(x) {
     cl <- class(x)[1]
