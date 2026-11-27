@@ -405,3 +405,43 @@ test_that("FOV tiles come from the FOV table, else from the cells", {
     expect_equal(r$xmin, c(0, 100, 200, 300))
     expect_equal(r$ymax, rep(50, 4))
 })
+
+# Small squares around the centroids, as a stand-in for segmentation.
+.addSquarePolygons <- function(spe, half = 0.4) {
+    xy <- SpatialExperiment::spatialCoords(spe)
+    sq <- lapply(seq_len(nrow(xy)), function(i) {
+        x <- xy[i, 1]; y <- xy[i, 2]
+        sf::st_polygon(list(rbind(c(x - half, y - half), c(x + half, y - half),
+            c(x + half, y + half), c(x - half, y + half),
+            c(x - half, y - half))))
+    })
+    spe$polygons <- sf::st_sfc(sq)
+    spe
+}
+
+test_that("cell polygons are drawn by default whenever they exist", {
+    spe <- .makeTestVisiumHDSPE(n_cells = 60)
+    expect_false(.autoPolygons(spe))
+    expect_true(.autoPolygons(.addSquarePolygons(spe)))
+})
+
+test_that("local statistics maps draw the cell polygons when present", {
+    skip_on_cran()
+    spe <- .makeTestVisiumHDSPE(n_cells = 90)
+    gene <- rownames(spe)[1]
+    geom_type <- function(p) {
+        sfl <- Filter(function(l) inherits(l$data, "sf") ||
+            (is.data.frame(l$data) && "geometry" %in% names(l$data)),
+            p$layers)
+        unique(as.character(sf::st_geometry_type(
+            sf::st_geometry(sf::st_as_sf(sfl[[1]]$data)))))
+    }
+    for (pt in c("localmoran_plot", "locclust_plot")) {
+        flat <- suppressWarnings(suppressMessages(.computeSpatialStat(spe, pt,
+            genes = gene, k = 6L)))
+        poly <- suppressWarnings(suppressMessages(.computeSpatialStat(
+            .addSquarePolygons(spe), pt, genes = gene, k = 6L)))
+        expect_identical(geom_type(flat), "POINT", info = pt)
+        expect_identical(geom_type(poly), "POLYGON", info = pt)
+    }
+})

@@ -11,10 +11,6 @@
     stats::setNames(.discretePalette(length(lv)), lv)
 }
 
-# Cells with 'polygons' above this count are drawn as centroids unless the
-# user ticks "Draw cell polygons" by hand.
-.POLYGON_AUTO_MAX <- 20000L
-
 # SpaceTrooper::plotPolygons() runs data.frame(colData(se)), which splits the
 # sf 'polygons' column into polygons.* columns and then fails to find
 # 'polygons'. Draw the geometry directly instead.
@@ -267,9 +263,8 @@ setMethod(".createObservers", "SpatialPlotPanel",
 #'   cell-type column, else first QC metric.
 #' @param UsePolygons Draw segmentation polygons instead of centroids (needs
 #'   a `polygons` column, as created by SpaceTrooper). `NA` (the default)
-#'   follows the dataset: on if a `polygons` column exists and the dataset
-#'   has at most 20,000 cells (more polygons make the browser slow), off
-#'   otherwise. It can still be ticked in the app on a small selection.
+#'   follows the dataset: on if a `polygons` column exists, off otherwise.
+#'   Untick it in the app for faster drawing of very large regions.
 #' @param PointSize Centroid size.
 #' @param Highlight Categories of `ColorBy` to show in colour; the other
 #'   cells are drawn in grey ("Other"). Empty = all categories in colour.

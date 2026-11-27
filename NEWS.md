@@ -15,6 +15,10 @@
   as a dot plot (mean log-expression and % of cells expressing) or as
   violins of the per-cell log-expression; export as PDF and CSV. Part of
   the analysis layout.
+* Cell polygons are drawn by default whenever the dataset has them
+  (previously only up to 20,000 cells), in the spatial plots and niche
+  maps; the maps of local Moran's I and local clusters also draw the
+  polygons. The statistics are unchanged (k-NN graph on the centroids).
 * Default cell-type column: never a TRUE/FALSE flag (such as
   `low_QScore`) or an id column; these stay available in the menus.
 * `spiSEE(regions = ...)` also works with a custom `initial` layout.

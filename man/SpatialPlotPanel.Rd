@@ -63,9 +63,8 @@ cell-type column, else first QC metric.}
 
 \item{UsePolygons}{Draw segmentation polygons instead of centroids (needs
 a \code{polygons} column, as created by SpaceTrooper). \code{NA} (the default)
-follows the dataset: on if a \code{polygons} column exists and the dataset
-has at most 20,000 cells (more polygons make the browser slow), off
-otherwise. It can still be ticked in the app on a small selection.}
+follows the dataset: on if a \code{polygons} column exists, off otherwise.
+Untick it in the app for faster drawing of very large regions.}
 
 \item{PointSize}{Centroid size.}
 

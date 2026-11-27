@@ -229,9 +229,9 @@
     spe
 }
 
-# Draw polygons by default only when present and the region is small enough.
+# Cell polygons are drawn by default whenever the dataset has them.
 .autoPolygons <- function(se) {
-    "polygons" %in% colnames(colData(se)) && ncol(se) <= .POLYGON_AUTO_MAX
+    "polygons" %in% colnames(colData(se))
 }
 
 # The panel's label column if valid, else the default one.

@@ -16,6 +16,25 @@ NULL
     sfe
 }
 
+# The cell polygons (colData column "polygons") as a colGeometry
+# ("cellSeg"), so that maps of local statistics draw the cells' shapes; the
+# statistics still use the k-NN graph on the centroids. Only the map
+# functions add them: the other statistics do not need them.
+.addCellPolygons <- function(sfe) {
+    if (!"polygons" %in% colnames(colData(sfe))) return(sfe)
+    geo <- sf::st_geometry(colData(sfe)[["polygons"]])
+    if (length(geo) != ncol(sfe)) return(sfe)
+    SpatialFeatureExperiment::colGeometry(sfe, "cellSeg") <-
+        sf::st_sf(geometry = geo, row.names = colnames(sfe))
+    sfe
+}
+
+# Geometry used to draw a map: the polygons if present, else the centroids.
+.mapGeometry <- function(sfe) {
+    if ("cellSeg" %in% SpatialFeatureExperiment::colGeometryNames(sfe))
+        "cellSeg" else 1
+}
+
 # Join counts need binary, symmetric weights: the test (Cliff and Ord 1981)
 # assumes a symmetric matrix and counts joins, so the row-standardised k-NN
 # graph used by the Moran statistics ("W", not symmetric) is not suitable;
@@ -124,9 +143,9 @@ NULL
 }
 
 .localMoranPlot <- function(sfe, genes) {
-    sfe <- .runLocalMoran(sfe, genes)
+    sfe <- .addCellPolygons(.runLocalMoran(sfe, genes))
     Voyager::plotLocalResult(sfe, name = "localmoran", features = genes,
-        ncol = 2, colGeometryName = 1, divergent = TRUE,
+        ncol = 2, colGeometryName = .mapGeometry(sfe), divergent = TRUE,
         diverge_center = 0)
 }
 
@@ -140,7 +159,7 @@ NULL
 # Cells whose local Moran's I is significant (adjusted p < alpha), coloured
 # by their cluster type (High-High, Low-Low, ...); the others are greyed.
 .localClusterPlot <- function(sfe, gene, alpha, k) {
-    sfe <- .runLocalMoran(sfe, gene)
+    sfe <- .addCellPolygons(.runLocalMoran(sfe, gene))
     # localResults() is exported by SpatialFeatureExperiment, not Voyager.
     lm <- SpatialFeatureExperiment::localResults(sfe)[["localmoran"]][[1]]
     lm$locClust <- ifelse(lm[["-log10p_adj"]] > -log10(alpha),
@@ -151,11 +170,13 @@ NULL
                 `High-Low` = "#FDAE61", `Low-High` = "#ABD9E9",
                 `non-significant` = "grey85")
     p <- Voyager::plotLocalResult(sfe, features = gene, name = "localmoran",
-        attribute = "locClust", colGeometryName = 1)
-    # Replace Voyager's colour scale (adding a second one prints a message).
-    p$scales$scales <- Filter(function(s) !"colour" %in% s$aesthetics,
-                                p$scales$scales)
+        attribute = "locClust", colGeometryName = .mapGeometry(sfe))
+    # Replace Voyager's scale (adding a second one prints a message): colour
+    # for points, fill for polygons.
+    p$scales$scales <- Filter(function(s)
+        !any(c("colour", "fill") %in% s$aesthetics), p$scales$scales)
     p + ggplot2::scale_colour_manual(values = cols, na.value = "grey85") +
+        ggplot2::scale_fill_manual(values = cols, na.value = "grey85") +
         ggplot2::guides(colour = ggplot2::guide_legend(
             override.aes = list(size = 3))) +
         ggplot2::labs(caption = sprintf(
