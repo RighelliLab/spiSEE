@@ -10,6 +10,11 @@
   cell-type composition, cell-type co-occurrence (neighbours of one cell
   type, or the pairs that differ most; log2 observed / expected with the
   observed counts) and Moran's I ranks of the same genes.
+* Region comparison, new statistic `markers`: genes higher in one region
+  than in the other (or than in the rest of the section), with a volcano
+  plot and a table; Welch t-test on log-expression, Benjamini-Hochberg
+  FDR. The panel states that cells of one section are not independent
+  replicates, so the p-values are best read as a ranking.
 * New `RegionExpressionPanel`: expression of chosen genes in any number
   of regions (saved regions, the current selection, the whole section),
   as a dot plot (mean log-expression and % of cells expressing), as

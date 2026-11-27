@@ -93,7 +93,8 @@ setMethod(".defineOutput", "RegionComparePanel", function(x) {
     enc <- .getEncodedName(x)
     .withBusy(htmltools::tagList(
         DT::dataTableOutput(paste0(enc, "_regions")),
-        shiny::plotOutput(enc, height = "550px")))
+        shiny::plotOutput(enc, height = "550px"),
+        DT::dataTableOutput(paste0(enc, "_markers"))))
 })
 
 .focusChoices <- function(se, lab) {
@@ -138,7 +139,10 @@ setMethod(".defineInterface", "RegionComparePanel",
         .computeButton(enc),
         shiny::helpText("Nothing recomputes until you press Compute. The",
             "whole section contains every region: a comparison with it",
-            "describes how the region differs, not an independent test.")))
+            "describes how the region differs, not an independent test.",
+            "Marker genes: the region against the rest of the section (or",
+            "against the other region, without their shared cells).",
+            .MARKER_CAVEAT)))
 })
 
 #' @rdname RegionComparePanel
@@ -192,6 +196,16 @@ setMethod(".renderOutput", "RegionComparePanel",
         DT::datatable(tbl, rownames = FALSE, selection = "none",
             options = list(dom = "t", ordering = FALSE,
                             pageLength = nrow(tbl)))
+    })
+    # Marker genes: the result table under the volcano plot.
+    output[[paste0(enc, "_markers")]] <- DT::renderDataTable({
+        rObjects[[.updateName(enc)]]
+        pn <- pObjects$memory[[enc]]
+        if (is.null(pn) || pn@Statistic != "markers" ||
+            !nzchar(pn@ComputeTrigger)) return(NULL)
+        tb <- .compareResultOf(pn, se)$table
+        if (is.null(tb)) return(NULL)
+        .markerDisplay(tb, pn@RegionA, pn@RegionB)
     })
 })
 
@@ -260,6 +274,21 @@ setMethod(".createObservers", "RegionComparePanel",
     }, ignoreInit = TRUE)
 })
 
+# Marker table as shown in the app: rounded, columns named by region.
+.markerDisplay <- function(tb, nmA, nmB) {
+    if (identical(nmB, .REGION_WHOLE)) nmB <- "rest"
+    out <- data.frame(Gene = tb$gene, `log2 FC` = round(tb$logFC, 2),
+        a = round(tb$mean_A, 2), b = round(tb$mean_B, 2),
+        pa = round(tb$percent_A), pb = round(tb$percent_B),
+        FDR = tb$FDR, check.names = FALSE)
+    names(out)[3:6] <- c(paste("Mean", nmA), paste("Mean", nmB),
+                            paste("%", nmA), paste("%", nmB))
+    # FDR kept numeric (sorting) and shown with 2 significant digits.
+    DT::formatSignif(DT::datatable(out, rownames = FALSE, selection = "none",
+        options = list(pageLength = 10, order = list(list(6, "asc")))),
+        "FDR", digits = 2)
+}
+
 # Region menus of one comparison panel, keeping its choices when still
 # available.
 .updateRegionInputs <- function(session, enc, saved, pn) {
@@ -287,6 +316,14 @@ setMethod(".createObservers", "RegionComparePanel",
 #'   is shown next to each label.
 #' * `"genes"`: Moran's I ranks (Voyager) of the same genes, the `TopN`
 #'   most expressed of either region, in both regions.
+#' * `"markers"`: genes higher in one region than in the other, with a
+#'   volcano plot and a table: Welch t-test on the log-expression of the
+#'   genes detected in at least 5% of the cells of either side (as the
+#'   default pairwise test of `scran::findMarkers()`), Benjamini-Hochberg
+#'   FDR. Against `"Whole section"`, the region is tested against the rest
+#'   of the section; against another region, their shared cells are left
+#'   out. Cells of one section are not independent replicates, so the
+#'   p-values are optimistic: read them as a ranking.
 #'
 #' Each region gets its own k-nearest-neighbour graph, so every cell has
 #' its k neighbours inside its region. The whole section contains every
@@ -300,7 +337,8 @@ setMethod(".createObservers", "RegionComparePanel",
 #'
 #' @param RegionA,RegionB Region names: a saved region, `"Current
 #'   selection"` or `"Whole section"`.
-#' @param Statistic `"composition"`, `"cooccurrence"` or `"genes"`.
+#' @param Statistic `"composition"`, `"cooccurrence"`, `"genes"` or
+#'   `"markers"`.
 #' @param FocusType Cell type whose neighbours are compared (co-occurrence);
 #'   `""` = the pairs that differ most.
 #' @param LabelCol Cell-type column (`NA` = auto-detect).

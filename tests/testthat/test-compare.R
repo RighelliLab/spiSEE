@@ -231,3 +231,49 @@ test_that("plot panels draw highlighted categories as points", {
         UsePolygons = FALSE, Highlight = "Tumor"), spe)
     expect_s3_class(p, "ggplot")
 })
+
+test_that("marker genes: Welch t-test matching t.test(), BH FDR", {
+    spe <- .makeTestSPE(n_cells = 80, n_genes = 10)
+    a <- spe[, spe$fov %in% c("1", "2")]
+    b <- spe[, !spe$fov %in% c("1", "2")]
+    tb <- .markerTable(a, b, min_pct = 0)
+    xa <- as.matrix(SingleCellExperiment::logcounts(a))
+    xb <- as.matrix(SingleCellExperiment::logcounts(b))
+    for (g in tb$gene[1:3]) {
+        ref <- stats::t.test(xa[g, ], xb[g, ], var.equal = FALSE)
+        row <- tb[tb$gene == g, ]
+        expect_equal(row$t, unname(ref$statistic), tolerance = 1e-8)
+        expect_equal(row$p_value, ref$p.value, tolerance = 1e-8)
+        expect_equal(row$logFC, mean(xa[g, ]) - mean(xb[g, ]))
+    }
+    expect_equal(tb$FDR, stats::p.adjust(tb$p_value, "BH"))
+    expect_false(is.unsorted(tb$FDR))
+})
+
+test_that("markers against the whole section use the rest of the section", {
+    spe <- .makeTestSPE(n_cells = 80, n_genes = 10)
+    a <- spe[, spe$fov %in% c("1", "2")]
+    res <- .compareRegions(a, spe, "markers", NA_character_,
+                            nmA = "left", nmB = "Whole section")
+    expect_s3_class(res$plot, "ggplot")
+    expect_true(all(c("gene", "logFC", "FDR") %in% names(res$table)))
+    rest <- spe[, !spe$fov %in% c("1", "2")]
+    ref <- .markerTable(a, rest)
+    expect_equal(res$table$t, ref$t)
+    expect_match(res$plot$labels$caption, "not independent")
+    expect_true(any(grepl("Rest of the section",
+                            levels(res$plot$data$higher_in))))
+    # too few cells on one side: a message
+    tiny <- .compareRegions(a[, 1:2], spe, "markers", NA_character_)
+    expect_null(tiny$table)
+})
+
+test_that("the marker table is shown with the region names", {
+    spe <- .makeTestSPE(n_cells = 80, n_genes = 10)
+    tb <- .markerTable(spe[, spe$fov == "1"], spe[, spe$fov != "1"])
+    dt <- .markerDisplay(tb, "core", "Whole section")
+    expect_s3_class(dt, "datatables")
+    expect_true(all(c("Mean core", "Mean rest", "% core", "FDR") %in%
+                    names(dt$x$data)))
+    expect_type(dt$x$data$FDR, "double")
+})

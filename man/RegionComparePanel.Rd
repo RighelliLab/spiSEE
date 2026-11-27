@@ -68,7 +68,8 @@ method.}
 
 \item{RegionA, RegionB}{Region names: a saved region, \code{"Current selection"} or \code{"Whole section"}.}
 
-\item{Statistic}{\code{"composition"}, \code{"cooccurrence"} or \code{"genes"}.}
+\item{Statistic}{\code{"composition"}, \code{"cooccurrence"}, \code{"genes"} or
+\code{"markers"}.}
 
 \item{FocusType}{Cell type whose neighbours are compared (co-occurrence);
 \code{""} = the pairs that differ most.}
@@ -97,6 +98,14 @@ ratio differs most between the regions. The number of observed pairs
 is shown next to each label.
 \item \code{"genes"}: Moran's I ranks (Voyager) of the same genes, the \code{TopN}
 most expressed of either region, in both regions.
+\item \code{"markers"}: genes higher in one region than in the other, with a
+volcano plot and a table: Welch t-test on the log-expression of the
+genes detected in at least 5\% of the cells of either side (as the
+default pairwise test of \code{scran::findMarkers()}), Benjamini-Hochberg
+FDR. Against \code{"Whole section"}, the region is tested against the rest
+of the section; against another region, their shared cells are left
+out. Cells of one section are not independent replicates, so the
+p-values are optimistic: read them as a ranking.
 }
 
 Each region gets its own k-nearest-neighbour graph, so every cell has

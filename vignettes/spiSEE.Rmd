@@ -242,12 +242,17 @@ neighbour graph, and shows them side by side. To compare two selections,
 validate the first on the overview map and press *Current selection →
 Region*, then validate the second and press *Current selection → Compared
 with*; regions saved on the map under a name, and the whole section, can
-be chosen too. Three statistics are available:
+be chosen too. Four statistics are available:
 
 - `composition`: share of each cell type.
 - `cooccurrence`: neighbours of one cell type (`FocusType`), or the
   cell-type pairs whose co-occurrence differs most.
 - `genes`: Moran's I ranks of the same genes in both regions.
+- `markers`: genes higher in one region than in the other (against the
+  whole section: the region against the rest of the section), as a
+  volcano plot and a table. Welch t-test on the log-expression with
+  Benjamini-Hochberg FDR. Cells of one section are not independent
+  replicates: the p-values are optimistic and best read as a ranking.
 
 Co-occurrence is shown as log2(observed / expected neighbour pairs),
 which, unlike the join-count z-score, does not grow with the number of
