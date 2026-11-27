@@ -31,6 +31,16 @@ test_that("QC metrics and label columns put platform columns first", {
     expect_identical(.qcMetrics(.makeTestVisiumHDSPE())[1], "sum")
     expect_identical(.defaultLabelCol(.makeTestSPE()), "SingleR_label")
     expect_identical(.defaultLabelCol(.makeTestVisiumHDSPE()), "Level1")
+    # a TRUE/FALSE flag is offered in the menus but is never the default
+    spe <- .makeTestSPE()
+    colData(spe) <- colData(spe)[, setdiff(colnames(colData(spe)),
+                                            "SingleR_label")]
+    spe$low_QScore <- rep(c(TRUE, FALSE), length.out = ncol(spe))
+    spe$label <- factor(rep(c("x", "y", "z"), length.out = ncol(spe)))
+    expect_true("low_QScore" %in% .labelColumns(spe))
+    expect_identical(.defaultLabelCol(spe), "label")
+    spe$label <- NULL
+    expect_identical(.defaultLabelCol(spe), NA_character_)
 })
 
 test_that(".allRegionIDs returns sorted FOVs or cell ids", {

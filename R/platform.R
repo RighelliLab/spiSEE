@@ -102,13 +102,20 @@ getPlatform <- function(spe) {
     }, logical(1))
     cand <- setdiff(colnames(cd)[ok], c("sample_id", "polygons"))
     known <- intersect(c(.platformInfo(se)$label_cols, "cell_type",
-                        "celltype"), cand)
+        "celltype", "cell_types", "label", "labels", "annotation",
+        "Annotation"), cand)
     c(known, setdiff(cand, known))
 }
 
+# Default cell-type column: never a TRUE/FALSE flag (e.g. low_QScore) nor
+# an id column (fov, cell id); they stay available in the menus but are not
+# annotations.
 .defaultLabelCol <- function(se) {
     cand <- setdiff(.labelColumns(se),
-                    c("niche", "spatial_domain", "expr_cluster"))
+                    c("niche", "spatial_domain", "expr_cluster", "fov",
+                        "FOV", "cell_ID", "cellID", "cell_id"))
+    cd <- colData(se)
+    cand <- cand[!vapply(cand, function(nm) is.logical(cd[[nm]]), logical(1))]
     if (length(cand)) cand[1] else NA_character_
 }
 
