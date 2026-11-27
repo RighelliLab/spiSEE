@@ -1,6 +1,16 @@
 # SpatialPlotPanel: cells on the tissue, coloured by an annotation, a QC
 # metric or a gene.
 
+# Colours of the categories of a factor column, fixed on the whole dataset
+# (NULL for other columns).
+.categoryPalette <- function(se, colorby) {
+    if (!colorby %in% colnames(colData(se))) return(NULL)
+    v <- colData(se)[[colorby]]
+    if (!is.factor(v)) return(NULL)
+    lv <- levels(v)
+    stats::setNames(.discretePalette(length(lv)), lv)
+}
+
 # Cells with 'polygons' above this count are drawn as centroids unless the
 # user ticks "Draw cell polygons" by hand.
 .POLYGON_AUTO_MAX <- 20000L
@@ -32,6 +42,30 @@ setMethod("initialize", "SpatialPlotPanel", function(.Object, ...) {
     if (length(.Object@PointSize)   == 0) .Object@PointSize   <- 0.5
     .Object
 })
+
+# Categories shown in colour; the others become "Other" (grey). Only values
+# present in the column are kept.
+.HIGHLIGHT_OTHER <- "Other"
+
+.applyHighlight <- function(value, highlight) {
+    lv <- levels(factor(value))
+    keep <- intersect(highlight, lv)
+    if (!length(keep)) return(NULL)
+    v <- as.character(value)
+    v[!is.na(v) & !v %in% keep] <- .HIGHLIGHT_OTHER
+    factor(v, levels = c(keep, .HIGHLIGHT_OTHER))
+}
+
+# Categories of a colData column, for the highlight menu (none for numeric
+# columns and genes).
+.highlightChoices <- function(se, colorby) {
+    if (!length(colorby) || is.na(colorby) ||
+        !colorby %in% colnames(colData(se))) return(character(0))
+    v <- colData(se)[[colorby]]
+    if (is.numeric(v) && !is.factor(v)) return(character(0))
+    lv <- levels(factor(v))
+    if (length(lv) > 200) character(0) else lv
+}
 
 #' @rdname SpatialPlotPanel
 #' @export
@@ -82,6 +116,10 @@ setMethod(".defineInterface", "SpatialPlotPanel", function(x, se, select_info) {
                                 "Colour by (annotation, QC metric or gene):",
             choices = .resolveColorBy(x, se),
             selected = .resolveColorBy(x, se)),
+        shiny::selectizeInput(paste0(enc, "_Highlight"),
+            "Highlight categories (others in grey):",
+            choices = .highlightChoices(se, .resolveColorBy(x, se)),
+            selected = x@Highlight, multiple = TRUE),
         shiny::checkboxInput(paste0(enc, "_UsePolygons"),
                             "Draw cell polygons (slow on large regions)",
             value = isTRUE(x@UsePolygons)),
@@ -96,11 +134,14 @@ setMethod(".defineInterface", "SpatialPlotPanel", function(x, se, select_info) {
 #' @export
 setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     colorby <- .resolveColorBy(x, se)
+    # Categories are made factors on the whole dataset, so a region keeps
+    # the levels, and the colours, of the whole section.
+    se <- .forceCategorical(se, colorby)
+    full_pal <- .categoryPalette(se, colorby)
     se <- .subsetBySelection(se, x@Selection)
     if (ncol(se) == 0) return(.notAvailablePlot("No cells in this selection"))
     if (identical(colorby, "fov") && "fov" %in% colnames(colData(se)))
         return(.plotFOVOverview(se))
-    se <- .forceCategorical(se, colorby)
     label <- colorby
     pal_col <- paste0(label, "_colors")
     if (!colorby %in% colnames(colData(se)) && colorby %in% rownames(se))
@@ -120,6 +161,16 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         map <- unique(data.frame(l = as.character(colData(se)[[colorby]]),
             c = as.character(colData(se)[[pal_col]])))
         args$palette <- stats::setNames(map$c, map$l)
+    } else if (!is.null(full_pal)) args$palette <- full_pal
+    if (length(x@Highlight) && is.factor(colData(se)[[colorby]])) {
+        hv <- .applyHighlight(colData(se)[[colorby]], x@Highlight)
+        if (!is.null(hv)) {
+            pal <- if (!is.null(args$palette)) args$palette else full_pal
+            colData(se)[[colorby]] <- hv
+            args$palette <- c(pal[intersect(levels(hv), names(pal))],
+                stats::setNames("grey85", .HIGHLIGHT_OTHER))
+            args[[1]] <- se
+        }
     }
     # as the CosMx panels always did
     if (.selectionUnit(se) == "fov") args["sampleId"] <- list(NULL)
@@ -174,7 +225,7 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
 setMethod(".renderOutput", "SpatialPlotPanel",
             function(x, se, output, pObjects, rObjects) {
     .renderCachedSpatialPlot(x, se, output, pObjects, rObjects,
-        c("ColorBy", "UsePolygons", "PointSize", "Selection"))
+        c("ColorBy", "UsePolygons", "PointSize", "Selection", "Highlight"))
 })
 
 #' @rdname SpatialPlotPanel
@@ -191,6 +242,17 @@ setMethod(".createObservers", "SpatialPlotPanel",
                     cast = as.logical)
     .slotObserver(enc, "PointSize", input, pObjects, rObjects,
                     cast = as.numeric)
+    .slotObserver(enc, "Highlight", input, pObjects, rObjects,
+                    cast = as.character, multiple = TRUE)
+    # Another colour column: its own categories to highlight.
+    shiny::observeEvent(input[[paste0(enc, "_ColorBy")]], {
+        cb <- .castColorBy(input[[paste0(enc, "_ColorBy")]])
+        if (is.na(cb)) return()
+        ch <- .highlightChoices(se, cb)
+        shiny::updateSelectizeInput(session, paste0(enc, "_Highlight"),
+            choices = ch,
+            selected = intersect(pObjects$memory[[enc]]@Highlight, ch))
+    }, ignoreInit = TRUE)
 })
 
 #' Spatial plot of cells coloured by annotation, QC metric or gene
@@ -209,6 +271,8 @@ setMethod(".createObservers", "SpatialPlotPanel",
 #'   has at most 20,000 cells (more polygons make the browser slow), off
 #'   otherwise. It can still be ticked in the app on a small selection.
 #' @param PointSize Centroid size.
+#' @param Highlight Categories of `ColorBy` to show in colour; the other
+#'   cells are drawn in grey ("Other"). Empty = all categories in colour.
 #' @param ... Other slots, e.g. `Selection`.
 #' @return A `SpatialPlotPanel` object.
 #' @seealso [plotSpatialCells()] for the same plot outside the app.
@@ -216,9 +280,9 @@ setMethod(".createObservers", "SpatialPlotPanel",
 #' SpatialPlotPanel(ColorBy = "total")
 #' @export
 SpatialPlotPanel <- function(ColorBy = "", UsePolygons = NA, PointSize = 0.5,
-                            ...)
+                            Highlight = character(0), ...)
     new("SpatialPlotPanel", ColorBy = ColorBy, UsePolygons = UsePolygons,
-        PointSize = PointSize, ...)
+        PointSize = PointSize, Highlight = as.character(Highlight), ...)
 
 # FOVZoomPanel - SpaceTrooper zoom on the selected FOVs (tile platforms).
 

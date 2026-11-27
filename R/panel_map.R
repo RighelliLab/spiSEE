@@ -12,6 +12,18 @@ setMethod("initialize", "SpatialMapPanel", function(.Object, ...) {
     .Object
 })
 
+setValidity("SpatialMapPanel", function(object) {
+    r <- object@SavedRegions
+    msg <- c(
+        if (length(r) && (is.null(names(r)) || any(!nzchar(names(r))) ||
+                            anyDuplicated(names(r))))
+            "'SavedRegions' must have unique, non-empty names",
+        if (any(names(r) %in% c(.REGION_CURRENT, .REGION_WHOLE)))
+            sprintf("'%s' and '%s' are reserved region names",
+                    .REGION_CURRENT, .REGION_WHOLE))
+    if (length(msg)) msg else TRUE
+})
+
 #' @rdname SpatialMapPanel
 #' @export
 setMethod(".fullName",   "SpatialMapPanel", function(x) "Spatial Overview Map")
@@ -44,7 +56,23 @@ setMethod(".defineInterface", "SpatialMapPanel", function(x, se, select_info) {
         shiny::fluidRow(
             .mapButton(enc, "_Validate", "Validate", "btn-primary"),
             .mapButton(enc, "_ClearPending", "Clear"),
-            .mapButton(enc, "_SelectAll", paste("All", what)))
+            .mapButton(enc, "_SelectAll", paste("All", what))),
+        shiny::tags$hr(),
+        shiny::tags$p(shiny::tags$b("Saved regions"),
+            " Name the applied selection to compare it later (Region ",
+            "Comparison panel); Show applies a saved region again.",
+            style = "font-size:12px; color:#555; margin-bottom:6px;"),
+        shiny::fluidRow(
+            shiny::column(8, shiny::textInput(paste0(enc, "_RegionName"),
+                NULL, placeholder = "Name, e.g. dentate gyrus")),
+            .mapButton(enc, "_SaveRegion", "Save region")),
+        shiny::fluidRow(
+            shiny::column(6, shiny::selectInput(paste0(enc, "_RegionChoice"),
+                NULL, choices = names(x@SavedRegions))),
+            shiny::column(3, shiny::actionButton(paste0(enc, "_ShowRegion"),
+                "Show", class = "btn btn-default btn-sm", width = "100%")),
+            shiny::column(3, shiny::actionButton(paste0(enc, "_DeleteRegion"),
+                "Delete", class = "btn btn-default btn-sm", width = "100%")))
     ))
 })
 
@@ -385,7 +413,81 @@ setMethod(".createObservers", "SpatialMapPanel",
         pObjects$memory[[enc]]@PendingIDs <- paste(all_ids, collapse = ",")
         session$sendCustomMessage(paste0(enc, "_selectAll"), list())
     }, ignoreInit = TRUE)
+
+    .savedRegionObservers(enc, input, session, pObjects, rObjects, apply_sel)
 })
+
+# Save, show and delete named regions. A saved region is the applied
+# selection (CommittedIDs) under a name.
+.savedRegionObservers <- function(enc, input, session, pObjects, rObjects,
+                                    apply_sel) {
+    shiny::observeEvent(input[[paste0(enc, "_SaveRegion")]], {
+        mem <- pObjects$memory[[enc]]
+        res <- .addSavedRegion(mem@SavedRegions,
+                                input[[paste0(enc, "_RegionName")]],
+                                mem@CommittedIDs)
+        if (!is.null(res$error)) {
+            shiny::showNotification(res$error, type = "warning")
+            return()
+        }
+        pObjects$memory[[enc]]@SavedRegions <- res$regions
+        shiny::updateTextInput(session, paste0(enc, "_RegionName"),
+                                value = "")
+        .regionsChanged(enc, session, pObjects, rObjects, res$name)
+        shiny::showNotification(sprintf("Region '%s' saved.", res$name),
+                                type = "message")
+    }, ignoreInit = TRUE)
+
+    shiny::observeEvent(input[[paste0(enc, "_ShowRegion")]], {
+        saved <- pObjects$memory[[enc]]@SavedRegions
+        nm <- input[[paste0(enc, "_RegionChoice")]]
+        if (length(nm) == 1 && nm %in% names(saved))
+            apply_sel(.splitIDs(saved[[nm]]))
+    }, ignoreInit = TRUE)
+
+    shiny::observeEvent(input[[paste0(enc, "_DeleteRegion")]], {
+        saved <- pObjects$memory[[enc]]@SavedRegions
+        nm <- input[[paste0(enc, "_RegionChoice")]]
+        if (length(nm) != 1 || !nm %in% names(saved)) return()
+        pObjects$memory[[enc]]@SavedRegions <- saved[names(saved) != nm]
+        .regionsChanged(enc, session, pObjects, rObjects)
+    }, ignoreInit = TRUE)
+    invisible(NULL)
+}
+
+# New saved-region vector, or an error message for the user.
+.addSavedRegion <- function(saved, name, ids) {
+    if (!nzchar(ids))
+        return(list(error = paste("Validate a selection on the map first,",
+                                    "then save it.")))
+    name <- trimws(as.character(name))
+    if (!length(name) || !nzchar(name[1]))
+        name <- paste("Region", length(saved) + 1L)
+    name <- name[1]
+    if (name %in% c(.REGION_CURRENT, .REGION_WHOLE))
+        return(list(error = sprintf("'%s' is a reserved name.", name)))
+    if (!length(saved)) saved <- stats::setNames(character(0), character(0))
+    saved[[name]] <- ids
+    list(regions = saved, name = name)
+}
+
+# The saved regions changed: refresh the map's menu and every comparison
+# panel (menus and overview table).
+.regionsChanged <- function(enc, session, pObjects, rObjects,
+                            selected = NULL) {
+    saved <- pObjects$memory[[enc]]@SavedRegions
+    shiny::updateSelectInput(session, paste0(enc, "_RegionChoice"),
+        choices = names(saved),
+        selected = if (is.null(selected)) names(saved)[1] else selected)
+    is_cmp <- vapply(pObjects$memory, methods::is, logical(1),
+                    "RegionComparePanel")
+    for (target in names(pObjects$memory)[is_cmp]) {
+        .updateRegionInputs(session, target, saved,
+                            pObjects$memory[[target]])
+        .spatialUpdate(target, rObjects)
+    }
+    invisible(NULL)
+}
 
 # Pending state mirrored from the browser: stored only, nothing re-renders.
 .mapPendingObservers <- function(enc, input, pObjects) {
@@ -424,9 +526,14 @@ setMethod(".createObservers", "SpatialMapPanel",
 #' in the browser; pressing *Validate* applies it to every spiSEE panel
 #' in the app (all classes extending [SpatialPanelBase-class]).
 #'
-#' @param ... Slots passed to `new()`, e.g. `PanelWidth`, or
+#' Selections can be saved under a name (*Save region*), shown again
+#' (*Show*) and compared in a [RegionComparePanel()].
+#'
+#' @param ... Slots passed to `new()`, e.g. `PanelWidth`;
 #'   `CommittedIDs`: an initial selection (comma-separated ids), as set by
-#'   the `selection` argument of [spiSEE()].
+#'   the `selection` argument of [spiSEE()]; `SavedRegions`: named
+#'   regions, a named character vector of comma-separated ids, as set by
+#'   the `regions` argument of [spiSEE()].
 #' @return A `SpatialMapPanel` object.
 #' @seealso [spiSEE()]; [SpatialPanelBase-class] for the panels that
 #'   follow the selection.

@@ -27,8 +27,10 @@ NULL
     spdep::nb2listw(nb, style = "B", zero.policy = TRUE)
 }
 
+# droplevels(): a region keeps the factor levels of the whole dataset, and
+# a cell type absent from the region gives NaN rows (zero variance).
 .joincountDF <- function(sfe, group_col) {
-    jc <- spdep::joincount.multi(factor(colData(sfe)[[group_col]]),
+    jc <- spdep::joincount.multi(droplevels(factor(colData(sfe)[[group_col]])),
         .joincountWeights(sfe), zero.policy = TRUE)
     df <- as.data.frame(jc)
     colnames(df)[colnames(df) == "z-value"] <- "z_value"
@@ -203,15 +205,9 @@ NULL
         silent = TRUE)
 }
 
-# Moran's I scan over the most expressed genes (or metadata(se)$gene_ranks).
-.computeSVGRanking <- function(se, top_n = 200L, k = 6L) {
-    # An empty table carries the reason, shown in the panel.
-    empty <- function(why) structure(data.frame(gene = character(0),
-                                                moran_i = numeric(0)),
-                                                reason = why)
-    if (ncol(se) < max(5, k + 1))
-        return(empty(sprintf(
-            "Too few cells in this selection (%d) for k = %d.", ncol(se), k)))
+# Genes scanned for Moran's I: the first top_n of metadata(se)$gene_ranks,
+# else the top_n most expressed genes of `se`.
+.candidateGenes <- function(se, top_n = 200L) {
     cand <- S4Vectors::metadata(se)$gene_ranks
     if (is.null(cand)) {
         a <- if ("counts" %in% SummarizedExperiment::assayNames(se))
@@ -219,7 +215,21 @@ NULL
         tot <- Matrix::rowSums(SummarizedExperiment::assay(se, a))
         cand <- rownames(se)[order(tot, decreasing = TRUE)]
     }
-    cand <- intersect(utils::head(cand, top_n), rownames(se))
+    intersect(utils::head(cand, top_n), rownames(se))
+}
+
+# Moran's I scan over the most expressed genes (or metadata(se)$gene_ranks),
+# or over `genes` when given (to rank two regions on the same genes).
+.computeSVGRanking <- function(se, top_n = 200L, k = 6L, genes = NULL) {
+    # An empty table carries the reason, shown in the panel.
+    empty <- function(why) structure(data.frame(gene = character(0),
+                                                moran_i = numeric(0)),
+                                                reason = why)
+    if (ncol(se) < max(5, k + 1))
+        return(empty(sprintf(
+            "Too few cells in this selection (%d) for k = %d.", ncol(se), k)))
+    cand <- if (is.null(genes)) .candidateGenes(se, top_n)
+    else intersect(genes, rownames(se))
     if (length(cand) == 0) return(empty("No genes to rank in this dataset."))
     sfe <- .toSFEWithKNNNeighbors(se, k)
     m <- Voyager::calculateMoransI(sfe, features = cand, colGraphName = "knn",

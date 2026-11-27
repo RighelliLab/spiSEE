@@ -14,6 +14,7 @@ spiSEE(
   cache = getOption("spiSEE.cache", TRUE),
   cache_size = getOption("spiSEE.cache_size", 1024^3),
   title = "spiSEE",
+  regions = NULL,
   ...
 )
 }
@@ -46,6 +47,11 @@ the least recently used images are removed first.}
 
 \item{title}{Title of the app (browser tab and header).}
 
+\item{regions}{Named regions to compare in the \code{\link[=RegionComparePanel]{RegionComparePanel()}}:
+a named list (or named character vector) of FOV or cell ids, each a
+character vector or one comma-separated string. More can be saved in
+the app from the overview map.}
+
 \item{...}{Passed to \code{\link[iSEE:iSEE]{iSEE::iSEE()}}.}
 }
 \value{
@@ -61,7 +67,8 @@ overview map applies to every other panel.
 \item \code{mode = "qc"}: map, spatial plot, two QC histograms (+ FOV zoom and
 per-FOV summary for CosMx). Meant for unfiltered data.
 \item \code{mode = "analysis"}: map, two spatial plots (annotation and gene),
-spatial statistics, spatially variable genes, niches and domains.
+spatial statistics, spatially variable genes, niches and domains, and
+the comparison of regions.
 }
 }
 \section{Optional metadata}{

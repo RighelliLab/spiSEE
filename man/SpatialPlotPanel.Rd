@@ -30,7 +30,13 @@
 
 \S4method{.createObservers}{SpatialPlotPanel}(x, se, input, session, pObjects, rObjects)
 
-SpatialPlotPanel(ColorBy = "", UsePolygons = NA, PointSize = 0.5, ...)
+SpatialPlotPanel(
+  ColorBy = "",
+  UsePolygons = NA,
+  PointSize = 0.5,
+  Highlight = character(0),
+  ...
+)
 }
 \arguments{
 \item{x}{A panel instance (the class this page documents).}
@@ -62,6 +68,9 @@ has at most 20,000 cells (more polygons make the browser slow), off
 otherwise. It can still be ticked in the app on a small selection.}
 
 \item{PointSize}{Centroid size.}
+
+\item{Highlight}{Categories of \code{ColorBy} to show in colour; the other
+cells are drawn in grey ("Other"). Empty = all categories in colour.}
 }
 \value{
 A \code{SpatialPlotPanel} object.

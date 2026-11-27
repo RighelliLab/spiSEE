@@ -46,15 +46,18 @@ setClass("SpatialMapPanel", contains = "Panel",
     # `committed` set) -- without it, Validate only ever knew about this round's
     # PendingIDs/PendingRemoveIDs and silently dropped everything committed in
     # earlier rounds (see panel_map.R's Validate observer).
+    # SavedRegions: named regions (name = region name, value = comma-separated
+    # ids), saved from the applied selection and compared in
+    # RegionComparePanel.
     slots = c(PendingIDs = "character", PendingRemoveIDs = "character",
-        CommittedIDs = "character"))
+        CommittedIDs = "character", SavedRegions = "character"))
 
 #' @inheritParams SpatialMapPanel
 #' @rdname SpatialPlotPanel
 #' @export
 setClass("SpatialPlotPanel", contains = "SpatialPanelBase",
     slots = c(ColorBy = "character", UsePolygons = "logical",
-                PointSize = "numeric"))
+                PointSize = "numeric", Highlight = "character"))
 
 #' @inheritParams SpatialMapPanel
 #' @rdname FOVZoomPanel
@@ -95,3 +98,13 @@ setClass("SpatialNichePanel", contains = "SpatialPanelBase",
     slots = c(PlotType = "character", LabelCol = "character",
         K = "integer", NNiches = "integer", Lambda = "numeric",
         ComputeTrigger = "character", UsePolygons = "logical"))
+
+#' @inheritParams SpatialMapPanel
+#' @rdname RegionComparePanel
+#' @export
+setClass("RegionComparePanel", contains = "SpatialPanelBase",
+    slots = c(RegionA = "character", RegionB = "character",
+        Statistic = "character", FocusType = "character",
+        LabelCol = "character", K = "integer", TopN = "integer",
+        IdsA = "character", IdsB = "character",
+        ComputeTrigger = "character"))

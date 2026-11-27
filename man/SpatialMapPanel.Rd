@@ -36,9 +36,11 @@ SpatialMapPanel(...)
 
 \item{select_info}{A list of selection information, passed by iSEE.}
 
-\item{...}{Slots passed to \code{new()}, e.g. \code{PanelWidth}, or
+\item{...}{Slots passed to \code{new()}, e.g. \code{PanelWidth};
 \code{CommittedIDs}: an initial selection (comma-separated ids), as set by
-the \code{selection} argument of \code{\link[=spiSEE]{spiSEE()}}.}
+the \code{selection} argument of \code{\link[=spiSEE]{spiSEE()}}; \code{SavedRegions}: named
+regions, a named character vector of comma-separated ids, as set by
+the \code{regions} argument of \code{\link[=spiSEE]{spiSEE()}}.}
 
 \item{all_memory, all_contents}{iSEE's full panel-state list and the
 current selection contents of every panel, passed to
@@ -59,6 +61,10 @@ Shows the whole tissue and lets the user pick FOVs (CosMx) or cells
 (Xenium, Visium HD) by clicking or dragging a rectangle. Selection happens
 in the browser; pressing \emph{Validate} applies it to every spiSEE panel
 in the app (all classes extending \linkS4class{SpatialPanelBase}).
+}
+\details{
+Selections can be saved under a name (\emph{Save region}), shown again
+(\emph{Show}) and compared in a \code{\link[=RegionComparePanel]{RegionComparePanel()}}.
 }
 \examples{
 SpatialMapPanel()

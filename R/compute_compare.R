@@ -1,0 +1,258 @@
+# Comparisons between two regions (RegionComparePanel): cell-type
+# composition, cell-type co-occurrence and spatially variable genes, each
+# computed on both regions with the same functions as the other panels.
+# Every comparison returns list(plot = <ggplot>, table = <data.frame>); the
+# table is what the export writes as CSV.
+
+.REGION_CURRENT <- "Current selection"
+.REGION_WHOLE <- "Whole section"
+.COMPARE_COLS <- c("#E4572E", "#3D5A80")
+
+.COMPARE_STATS <- c(
+    "Cell-type composition" = "composition",
+    "Cell-type co-occurrence" = "cooccurrence",
+    "Spatially variable genes (Moran's I rank)" = "genes")
+
+# Pseudocount of the observed / expected ratio, so that a pair never seen
+# in a region has a finite value (shown as such in the plot caption).
+.OE_PSEUDO <- 0.5
+
+.notAvailableResult <- function(msg)
+    list(plot = .notAvailablePlot(msg), table = NULL)
+
+# Region name as shown on plots: "Dentate gyrus (4,853 cells)".
+.regionLabel <- function(name, n) {
+    sprintf("%s (%s cells)", name, format(n, big.mark = ","))
+}
+
+.compareRegions <- function(seA, seB, statistic, lab, focus = "", k = 10L,
+                            top_n = 200L, nmA = "Region A",
+                            nmB = "Region B") {
+    if (ncol(seA) == 0 || ncol(seB) == 0)
+        return(.notAvailableResult("One of the two regions has no cells."))
+    labA <- .regionLabel(nmA, ncol(seA))
+    labB <- .regionLabel(nmB, ncol(seB))
+    if (identical(labA, labB)) labB <- paste(labB, "[B]")
+    if (statistic %in% c("composition", "cooccurrence") &&
+        (is.na(lab) || !lab %in% colnames(colData(seA))))
+        return(.notAvailableResult(
+            "No cell-type column chosen / available for this comparison"))
+    switch(statistic,
+        composition = .compareComposition(seA, seB, lab, labA, labB),
+        cooccurrence = .compareCooccurrence(seA, seB, lab, focus, k, labA,
+                                            labB),
+        genes = .compareGenes(seA, seB, top_n, k, labA, labB),
+        .notAvailableResult(paste("Unknown comparison:", statistic)))
+}
+
+# Two values per row (one per region) joined by a segment.
+.dumbbellPlot <- function(labels, a, b, labA, labB, xlab, title,
+                            caption = NULL, vline = NULL) {
+    lv <- rev(unique(labels))
+    d <- data.frame(label = factor(labels, levels = lv), a = a, b = b)
+    long <- data.frame(label = factor(rep(labels, 2), levels = lv),
+        region = factor(rep(c(labA, labB), each = length(labels)),
+                        levels = c(labA, labB)),
+        value = c(a, b))
+    p <- ggplot2::ggplot(d, ggplot2::aes(y = .data$label)) +
+        ggplot2::geom_segment(ggplot2::aes(x = .data$a, xend = .data$b,
+            yend = .data$label), colour = "grey80", linewidth = 1.2,
+            na.rm = TRUE)
+    if (!is.null(vline))
+        p <- p + ggplot2::geom_vline(xintercept = vline, linewidth = 0.3,
+                                    colour = "grey40")
+    p + ggplot2::geom_point(data = long, ggplot2::aes(x = .data$value,
+            y = .data$label, colour = .data$region), size = 3, na.rm = TRUE) +
+        ggplot2::scale_colour_manual(values = stats::setNames(.COMPARE_COLS,
+            c(labA, labB)), name = NULL, drop = FALSE) +
+        ggplot2::labs(x = xlab, y = NULL, title = title, caption = caption) +
+        ggplot2::theme_minimal(base_size = 13) +
+        ggplot2::theme(legend.position = "top",
+                        panel.grid.minor = ggplot2::element_blank(),
+                        plot.caption = ggplot2::element_text(size = 9,
+                                                            colour = "grey40"))
+}
+
+# Composition ---------------------------------------------------------------
+
+.compositionTable <- function(seA, seB, lab) {
+    count <- function(se) table(as.character(colData(se)[[lab]]))
+    ta <- count(seA)
+    tb <- count(seB)
+    types <- union(names(ta), names(tb))
+    get <- function(t) {
+        v <- as.numeric(t[types])
+        v[is.na(v)] <- 0
+        v
+    }
+    nA <- get(ta)
+    nB <- get(tb)
+    data.frame(cell_type = types, cells_A = nA, cells_B = nB,
+        percent_A = 100 * nA / max(sum(nA), 1),
+        percent_B = 100 * nB / max(sum(nB), 1))
+}
+
+.compareComposition <- function(seA, seB, lab, labA, labB, n_max = 25L) {
+    tb <- .compositionTable(seA, seB, lab)
+    if (!nrow(tb))
+        return(.notAvailableResult("No labelled cells in these regions"))
+    tb <- tb[order(-pmax(tb$percent_A, tb$percent_B)), , drop = FALSE]
+    shown <- utils::head(tb, n_max)
+    p <- .dumbbellPlot(shown$cell_type, shown$percent_A, shown$percent_B,
+        labA, labB, xlab = "% of the region's labelled cells",
+        title = sprintf("Cell-type composition (%s)", lab),
+        caption = if (nrow(tb) > n_max)
+            sprintf("The %d most frequent of %d cell types.", n_max, nrow(tb)))
+    list(plot = p, table = tb)
+}
+
+# Co-occurrence --------------------------------------------------------------
+
+# Join counts of every pair of cell types in one region, with the
+# observed / expected ratio. NULL when the region is too small for k.
+.cooccurrenceTable <- function(se, lab, k) {
+    se <- se[, !is.na(colData(se)[[lab]])]
+    if (ncol(se) < max(5, k + 1) ||
+        length(unique(as.character(colData(se)[[lab]]))) < 2) return(NULL)
+    df <- .joincountDF(.toSFEWithKNNNeighbors(se, k), lab)
+    parts <- strsplit(df$pair, ":", fixed = TRUE)
+    ok <- lengths(parts) == 2               # drops the "Jtot" total row
+    df <- df[ok, , drop = FALSE]
+    t1 <- vapply(parts[ok], `[`, "", 1)
+    t2 <- vapply(parts[ok], `[`, "", 2)
+    data.frame(a = pmin(t1, t2), b = pmax(t1, t2),
+        observed = df$Joincount, expected = df$Expected, z = df$z_value,
+        log2_oe = log2((df$Joincount + .OE_PSEUDO) /
+                        (df$Expected + .OE_PSEUDO)))
+}
+
+.cooccurrencePair <- function(seA, seB, lab, k) {
+    ta <- .cooccurrenceTable(seA, lab, k)
+    tb <- .cooccurrenceTable(seB, lab, k)
+    if (is.null(ta) || is.null(tb)) return(NULL)
+    m <- merge(ta, tb, by = c("a", "b"), all = TRUE, suffixes = c("_A", "_B"))
+    m$difference <- m$log2_oe_A - m$log2_oe_B
+    m
+}
+
+.compareCooccurrence <- function(seA, seB, lab, focus, k, labA, labB,
+                                n_top = 15L, min_pairs = 5L) {
+    m <- .cooccurrencePair(seA, seB, lab, k)
+    if (is.null(m))
+        return(.notAvailableResult(sprintf(paste("Too few labelled cells or",
+            "cell types in one of the regions for k = %d"), k)))
+    num <- function(v) ifelse(is.na(v), "-", format(v, big.mark = ","))
+    if (nzchar(focus)) {
+        sub <- m[m$a == focus | m$b == focus, , drop = FALSE]
+        if (!nrow(sub))
+            return(.notAvailableResult(sprintf(
+                "No '%s' cells with neighbours in these regions", focus)))
+        partner <- ifelse(sub$a == focus, sub$b, sub$a)
+        best <- pmax(sub$log2_oe_A, sub$log2_oe_B, na.rm = TRUE)
+        sub <- sub[order(-best), , drop = FALSE]
+        partner <- partner[order(-best)]
+        title <- sprintf("Neighbours of %s (%s, k = %d)", focus, lab, k)
+    } else {
+        seen <- pmax(m$observed_A, m$observed_B, na.rm = TRUE)
+        sub <- m[!is.na(m$difference) & seen >= min_pairs, , drop = FALSE]
+        if (!nrow(sub))
+            return(.notAvailableResult(
+                "No cell-type pair seen in both regions"))
+        sub <- utils::head(sub[order(-abs(sub$difference)), , drop = FALSE],
+                            n_top)
+        partner <- paste(sub$a, sub$b, sep = " - ")
+        title <- sprintf("Cell-type pairs that differ most (%s, k = %d)",
+                            lab, k)
+    }
+    labels <- sprintf("%s  (%s / %s)", partner, num(sub$observed_A),
+                        num(sub$observed_B))
+    p <- .dumbbellPlot(labels, sub$log2_oe_A, sub$log2_oe_B, labA, labB,
+        xlab = "log2(observed / expected neighbour pairs)", title = title,
+        vline = 0, caption = paste0("In brackets: observed neighbour pairs ",
+            "in each region. Ratios use a pseudocount of 0.5, so a pair never ",
+            "observed still has a value.",
+            if (!nzchar(focus)) sprintf(paste0(" Pairs observed at least %d ",
+                "times in one region."), min_pairs)))
+    list(plot = p, table = m)
+}
+
+# Genes ----------------------------------------------------------------------
+
+# Moran's I ranks of the same genes (the top_n most expressed of either
+# region) in both regions.
+.geneRankPair <- function(seA, seB, top_n, k) {
+    genes <- union(.candidateGenes(seA, top_n), .candidateGenes(seB, top_n))
+    ra <- .computeSVGRanking(seA, k = k, genes = genes)
+    rb <- .computeSVGRanking(seB, k = k, genes = genes)
+    why <- c(attr(ra, "reason"), attr(rb, "reason"))
+    if (!nrow(ra) || !nrow(rb))
+        return(structure(list(), reason = if (length(why)) why[1]
+            else "Moran's I could not be computed"))
+    ra$rank <- seq_len(nrow(ra))
+    rb$rank <- seq_len(nrow(rb))
+    m <- merge(ra, rb, by = "gene", all = TRUE, suffixes = c("_A", "_B"))
+    m[order(m$rank_A), , drop = FALSE]
+}
+
+.compareGenes <- function(seA, seB, top_n, k, labA, labB, n_show = 6L) {
+    m <- .geneRankPair(seA, seB, top_n, k)
+    if (!is.data.frame(m)) return(.notAvailableResult(attr(m, "reason")))
+    show <- unique(c(m$gene[order(m$rank_A)][seq_len(min(n_show, nrow(m)))],
+                    m$gene[order(m$rank_B)][seq_len(min(n_show, nrow(m)))]))
+    d <- m[m$gene %in% show, , drop = FALSE]
+    d$higher <- ifelse(is.na(d$rank_A) | is.na(d$rank_B), "same",
+        ifelse(d$rank_A < d$rank_B, labA,
+            ifelse(d$rank_B < d$rank_A, labB, "same")))
+    cols <- stats::setNames(c(.COMPARE_COLS, "grey55"), c(labA, labB, "same"))
+    long <- data.frame(gene = rep(d$gene, 2),
+        region = factor(rep(c(labA, labB), each = nrow(d)),
+                        levels = c(labA, labB)),
+        y = -log10(c(d$rank_A, d$rank_B)),
+        higher = rep(d$higher, 2))
+    br <- c(1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)
+    br <- br[br <= max(c(d$rank_A, d$rank_B), na.rm = TRUE) * 1.2]
+    p <- ggplot2::ggplot(long, ggplot2::aes(x = .data$region, y = .data$y,
+            group = .data$gene, colour = .data$higher)) +
+        ggplot2::geom_line(linewidth = 0.9, na.rm = TRUE) +
+        ggplot2::geom_point(size = 2.5, na.rm = TRUE) +
+        ggplot2::geom_text(data = long[long$region == labB, , drop = FALSE],
+            ggplot2::aes(label = .data$gene), hjust = -0.15, size = 4,
+            fontface = "italic", na.rm = TRUE, show.legend = FALSE) +
+        ggplot2::scale_colour_manual(values = cols, guide = "none") +
+        ggplot2::scale_y_continuous(breaks = -log10(br), labels = br) +
+        ggplot2::scale_x_discrete(expand = ggplot2::expansion(
+            add = c(0.3, 0.9))) +
+        ggplot2::labs(x = NULL, y = "Moran's I rank (log scale)",
+            title = sprintf("Spatially variable genes (k = %d)", k),
+            caption = sprintf(paste("Top %d genes of each region; ranks among",
+                "the %d genes scanned (the %d most expressed of either",
+                "region). Coloured by the region where the gene ranks",
+                "higher."), n_show, nrow(m), top_n)) +
+        ggplot2::theme_minimal(base_size = 13) +
+        ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                        panel.grid.major.x = ggplot2::element_blank(),
+                        plot.caption = ggplot2::element_text(size = 9,
+                                                            colour = "grey40"))
+    list(plot = p, table = m)
+}
+
+# Region overview ------------------------------------------------------------
+
+# One row per region: cells and the three most frequent cell types.
+.regionSummary <- function(se, regions, lab) {
+    rows <- lapply(names(regions), function(nm) {
+        sub <- .subsetBySelection(se, regions[[nm]])
+        top <- ""
+        if (!is.na(lab) && lab %in% colnames(colData(sub)) && ncol(sub)) {
+            tb <- sort(table(as.character(colData(sub)[[lab]])),
+                        decreasing = TRUE)
+            tb <- utils::head(tb[tb > 0], 3)
+            top <- paste(sprintf("%s (%.0f%%)", names(tb),
+                                100 * as.numeric(tb) / ncol(sub)),
+                        collapse = ", ")
+        }
+        data.frame(Region = nm, Cells = ncol(sub), `Main cell types` = top,
+                    check.names = FALSE)
+    })
+    do.call(rbind, rows)
+}

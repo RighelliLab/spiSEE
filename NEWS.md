@@ -1,3 +1,21 @@
+# spiSEE 0.99.4
+
+* Saved regions: a selection applied on the overview map can be saved
+  under a name, shown again or deleted; regions can also be given at
+  launch (`spiSEE(regions = ...)`).
+* New `RegionComparePanel`: lists the saved regions (cells, main cell
+  types) and compares two of them, or one with the whole section, for
+  cell-type composition, cell-type co-occurrence (neighbours of one cell
+  type, or the pairs that differ most; log2 observed / expected with the
+  observed counts) and Moran's I ranks of the same genes.
+* `SpatialPlotPanel`: `Highlight` shows chosen categories in colour and
+  the others in grey; category colours no longer change with the
+  selection.
+* Export (iSEE's download button): spiSEE plots as PDF, the gene ranking
+  and the comparison tables as CSV.
+* Join counts drop cell types absent from the region, which gave NaN
+  rows in the co-occurrence heatmap.
+
 # spiSEE 0.99.3
 
 * Review changes (Bioconductor submission).

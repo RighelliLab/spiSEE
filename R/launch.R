@@ -7,7 +7,8 @@
 #' * `mode = "qc"`: map, spatial plot, two QC histograms (+ FOV zoom and
 #'   per-FOV summary for CosMx). Meant for unfiltered data.
 #' * `mode = "analysis"`: map, two spatial plots (annotation and gene),
-#'   spatial statistics, spatially variable genes, niches and domains.
+#'   spatial statistics, spatially variable genes, niches and domains, and
+#'   the comparison of regions.
 #'
 #' @param spe A `SpatialExperiment` (e.g. from [loadCosmx()],
 #'   [loadXenium()] or [loadVisiumHD()]).
@@ -17,6 +18,10 @@
 #' @param selection Initial selection: FOV or cell ids, as a character
 #'   vector or one comma-separated string. Empty = whole dataset. Unknown
 #'   ids are dropped with a warning.
+#' @param regions Named regions to compare in the [RegionComparePanel()]:
+#'   a named list (or named character vector) of FOV or cell ids, each a
+#'   character vector or one comma-separated string. More can be saved in
+#'   the app from the overview map.
 #' @param sample With several samples (`spe$sample_id`), the one to show:
 #'   the app shows one sample at a time (one map, one coordinate system).
 #'   Open one app per sample to compare them.
@@ -58,7 +63,7 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
                         cache = getOption("spiSEE.cache", TRUE),
                         cache_size = getOption("spiSEE.cache_size",
                                                 1024^3),
-                        title = "spiSEE", ...) {
+                        title = "spiSEE", regions = NULL, ...) {
     stopifnot(methods::is(spe, "SpatialExperiment"))
     mode <- match.arg(mode)
     spe <- .oneSample(spe, sample)
@@ -69,12 +74,14 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
     }
     if (!is.null(platform)) spe <- setPlatform(spe, platform)
     selection <- .checkSelection(selection, spe)
+    regions <- .checkRegions(regions, spe)
     if ("counts" %in% SummarizedExperiment::assayNames(spe))
         spe <- .addLogcounts(spe)
     .configurePlotCache(cache, cache_size)
     S4Vectors::metadata(spe)$spiSEE_gene_order <- .geneOrder(spe)
     S4Vectors::metadata(spe)$spiSEE_fingerprint <- .datasetFingerprint(spe)
-    if (is.null(initial)) initial <- .defaultPanels(spe, mode, selection)
+    if (is.null(initial))
+        initial <- .defaultPanels(spe, mode, selection, regions)
     args <- list(...)
     if (is.null(args$extra)) args$extra <- .extraPanels(spe)
     if (is.null(args$appTitle)) args$appTitle <- title
@@ -86,19 +93,21 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
 # Panel types offered in "Organize panels" in addition to the initial ones.
 .extraPanels <- function(spe) {
     extra <- list(SpatialPlotPanel(), SpatialQCPanel(), SpatialStatsPanel(),
-        SVGPanel(), SpatialNichePanel())
+        SVGPanel(), SpatialNichePanel(), RegionComparePanel())
     if (.selectionUnit(spe) == "fov") extra <- c(extra,
         list(FOVZoomPanel(), FOVStatsPanel()))
     extra
 }
 
-.defaultPanels <- function(spe, mode, selection = "") {
+.defaultPanels <- function(spe, mode, selection = "",
+                            regions = character(0)) {
     tiles <- .selectionUnit(spe) == "fov"
     qc <- .qcMetrics(spe)
     area <- intersect(c("Area_um", "cell_area", "um2"), qc)
     lab <- .defaultLabelCol(spe)
     if (mode == "qc") {
-        panels <- list(SpatialMapPanel(CommittedIDs = selection),
+        panels <- list(SpatialMapPanel(CommittedIDs = selection,
+                                        SavedRegions = regions),
             SpatialPlotPanel(ColorBy = if (length(qc)) qc[1] else "",
                             Selection = selection),
             SpatialQCPanel(Metric = if (length(qc)) qc[1] else "",
@@ -116,13 +125,16 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
         return(panels)
     }
     gene <- .geneChoices(spe)[1]
-    list(SpatialMapPanel(CommittedIDs = selection),
+    list(SpatialMapPanel(CommittedIDs = selection, SavedRegions = regions),
         SpatialPlotPanel(ColorBy = if (!is.na(lab)) lab else "",
                         Selection = selection),
         SpatialPlotPanel(ColorBy = gene, Selection = selection),
         SpatialStatsPanel(Genes = gene, LabelCol = lab, Selection = selection),
         SVGPanel(LinkedPanel = "SpatialPlotPanel2", Selection = selection),
-        SpatialNichePanel(LabelCol = lab, Selection = selection))
+        SpatialNichePanel(LabelCol = lab, Selection = selection),
+        RegionComparePanel(RegionA = if (length(regions)) names(regions)[1]
+                                    else .REGION_CURRENT,
+                            LabelCol = lab, Selection = selection))
 }
 
 # Most expressed first, so the default gene of a panel shows something.
@@ -159,4 +171,20 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
             paste(utils::head(bad, 5), collapse = ", "),
             if (length(bad) > 5) ", ...", call. = FALSE)
     paste(setdiff(ids, bad), collapse = ",")
+}
+
+# Regions given at launch: a named character vector of comma-separated ids,
+# each checked like `selection`. Empty regions are dropped.
+.checkRegions <- function(regions, spe) {
+    empty <- stats::setNames(character(0), character(0))
+    if (is.null(regions) || !length(regions)) return(empty)
+    nm <- names(regions)
+    if (is.null(nm) || any(!nzchar(nm)) || anyDuplicated(nm))
+        stop("'regions' must have unique, non-empty names", call. = FALSE)
+    if (any(nm %in% c(.REGION_CURRENT, .REGION_WHOLE)))
+        stop(sprintf("'%s' and '%s' are reserved region names",
+                        .REGION_CURRENT, .REGION_WHOLE), call. = FALSE)
+    ids <- vapply(regions, function(r) .checkSelection(r, spe), "")
+    ids <- stats::setNames(unname(ids), nm)
+    ids[nzchar(ids)]
 }

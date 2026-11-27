@@ -1,0 +1,181 @@
+# Saved regions and region comparisons.
+
+test_that("regions are saved under a name, with checks", {
+    r <- .addSavedRegion(character(0), " core ", "1,2")
+    expect_identical(r$regions, c(core = "1,2"))
+    expect_identical(r$name, "core")
+    r2 <- .addSavedRegion(r$regions, "", "3")
+    expect_identical(names(r2$regions), c("core", "Region 2"))
+    # same name: replaced
+    r3 <- .addSavedRegion(r2$regions, "core", "4")
+    expect_identical(unname(r3$regions[["core"]]), "4")
+    expect_match(.addSavedRegion(r$regions, "x", "")$error, "Validate")
+    expect_match(.addSavedRegion(r$regions, "Whole section", "1")$error,
+                    "reserved")
+})
+
+test_that("the map panel stores named regions and rejects bad names", {
+    m <- SpatialMapPanel(SavedRegions = c(core = "1,2", margin = "3"))
+    expect_identical(names(m@SavedRegions), c("core", "margin"))
+    expect_identical(SpatialMapPanel()@SavedRegions, character(0))
+    expect_error(SpatialMapPanel(SavedRegions = c("1,2")), "names")
+    expect_error(SpatialMapPanel(SavedRegions = c(`Whole section` = "1")),
+                    "reserved")
+})
+
+test_that("regions given at launch are checked like the selection", {
+    spe <- .makeTestSPE()
+    r <- .checkRegions(list(a = c("1", "2"), b = "3,4"), spe)
+    expect_identical(r, c(a = "1,2", b = "3,4"))
+    expect_warning(r <- .checkRegions(list(a = "1", b = "99"), spe),
+                    "Unknown")
+    expect_identical(r, c(a = "1"))
+    expect_length(.checkRegions(NULL, spe), 0)
+    expect_error(.checkRegions(list("1"), spe), "names")
+    panels <- .defaultPanels(spe, "analysis", "", c(a = "1"))
+    cmp <- Filter(function(p) is(p, "RegionComparePanel"), panels)
+    expect_length(cmp, 1)
+    expect_identical(cmp[[1]]@RegionA, "a")
+    expect_identical(panels[[1]]@SavedRegions, c(a = "1"))
+})
+
+test_that("region names resolve to ids when Compute is pressed", {
+    saved <- c(core = "1,2")
+    x <- RegionComparePanel(RegionA = "core", RegionB = "Whole section",
+                            Selection = "3")
+    x <- .resolveRegionIds(x, saved)
+    expect_identical(x@IdsA, "1,2")
+    expect_identical(x@IdsB, "")
+    x@RegionA <- "Current selection"
+    expect_identical(.resolveRegionIds(x, saved)@IdsA, "3")
+    # unknown name: ids given at construction are kept
+    y <- RegionComparePanel(RegionA = "gone", IdsA = "4")
+    expect_identical(.resolveRegionIds(y, saved)@IdsA, "4")
+    # the key follows the ids, so a redefined region is recomputed
+    k1 <- .computeKey(x)
+    x@IdsA <- "9"
+    expect_false(identical(k1, .computeKey(x)))
+})
+
+test_that("RegionComparePanel validates its parameters", {
+    expect_s4_class(RegionComparePanel(), "RegionComparePanel")
+    expect_s4_class(RegionComparePanel(), "SpatialPanelBase")
+    expect_error(RegionComparePanel(Statistic = "nope"), "Statistic")
+    expect_error(RegionComparePanel(K = 1), "K")
+    expect_identical(RegionComparePanel()@K, 10L)
+})
+
+test_that("composition compares the share of each cell type", {
+    spe <- .makeTestSPE(n_cells = 60)
+    a <- spe[, spe$fov %in% c("1", "2")]
+    tb <- .compositionTable(a, spe, "SingleR_label")
+    expect_setequal(tb$cell_type, c("A", "B", "C"))
+    expect_equal(sum(tb$percent_A), 100)
+    expect_equal(sum(tb$cells_B), ncol(spe))
+    res <- .compareRegions(a, spe, "composition", "SingleR_label",
+                            nmA = "left", nmB = "Whole section")
+    expect_s3_class(res$plot, "ggplot")
+    expect_identical(res$table$cell_type, tb$cell_type[order(-pmax(
+        tb$percent_A, tb$percent_B))])
+})
+
+test_that("co-occurrence is compared as observed / expected per pair", {
+    spe <- .makeTestSPE(n_cells = 150)
+    a <- spe[, spe$fov %in% c("1", "2", "3")]
+    t1 <- .cooccurrenceTable(a, "SingleR_label", 6L)
+    expect_true(all(t1$a <= t1$b))
+    expect_false(any(is.nan(t1$z)))
+    expect_equal(t1$log2_oe, log2((t1$observed + 0.5) / (t1$expected + 0.5)))
+    focus <- .compareRegions(a, spe, "cooccurrence", "SingleR_label",
+                                focus = "A", k = 6L)
+    expect_s3_class(focus$plot, "ggplot")
+    expect_true(any(focus$table$a == "A"))
+    top <- .compareRegions(a, spe, "cooccurrence", "SingleR_label",
+                            k = 6L)
+    expect_s3_class(top$plot, "ggplot")
+    expect_true(all(c("log2_oe_A", "log2_oe_B", "difference") %in%
+                    names(top$table)))
+    # a region too small for k says so instead of failing
+    tiny <- .compareRegions(spe[, 1:4], spe, "cooccurrence",
+                            "SingleR_label", k = 6L)
+    expect_null(tiny$table)
+})
+
+test_that("cell types absent from a region give no NaN join counts", {
+    spe <- .makeTestSPE(n_cells = 120)
+    sub <- spe[, spe$SingleR_label != "C"]
+    df <- .joincountDF(.toSFEWithKNNNeighbors(sub, 6L), "SingleR_label")
+    expect_false(any(grepl("C", df$pair)))
+    expect_false(any(is.nan(df$z_value)))
+})
+
+test_that("gene ranks are compared on the same genes", {
+    spe <- .makeTestSPE(n_cells = 150, n_genes = 12)
+    a <- spe[, spe$fov %in% c("1", "2", "3")]
+    m <- .geneRankPair(a, spe, top_n = 12, k = 6L)
+    expect_true(is.data.frame(m))
+    expect_setequal(m$gene[!is.na(m$rank_A)], m$gene[!is.na(m$rank_B)])
+    res <- .compareRegions(a, spe, "genes", NA_character_, k = 6L,
+                            top_n = 12)
+    expect_s3_class(res$plot, "ggplot")
+    expect_identical(.computeSVGRanking(a, k = 6L, genes = "Gene1")$gene,
+                        "Gene1")
+})
+
+test_that("the region overview lists cells and main cell types", {
+    spe <- .makeTestSPE(n_cells = 60)
+    s <- .regionSummary(spe, c(left = "1,2", `Whole section` = ""),
+                        "SingleR_label")
+    expect_identical(s$Region, c("left", "Whole section"))
+    expect_identical(s$Cells[2], ncol(spe))
+    expect_match(s$`Main cell types`[2], "%")
+})
+
+test_that("the comparison output explains what is missing", {
+    spe <- .makeTestSPE()
+    x <- RegionComparePanel()
+    expect_s3_class(.generateOutput(x, spe), "ggplot")
+    x@ComputeTrigger <- "k1"
+    expect_null(.compareResultOf(x, spe)$table)        # same two regions
+})
+
+test_that("highlighted categories keep their colour, the others are grey", {
+    v <- factor(c("A", "B", "C", NA), levels = c("A", "B", "C"))
+    h <- .applyHighlight(v, c("B", "Z"))
+    expect_identical(levels(h), c("B", "Other"))
+    expect_identical(as.character(h), c("Other", "B", "Other", NA))
+    expect_null(.applyHighlight(v, "Z"))
+    spe <- .makeTestSPE()
+    expect_setequal(.highlightChoices(spe, "SingleR_label"),
+                    c("A", "B", "C"))
+    expect_length(.highlightChoices(spe, "total"), 0)
+    expect_identical(SpatialPlotPanel(Highlight = "A")@Highlight, "A")
+})
+
+test_that("category colours do not depend on the selection", {
+    spe <- .makeTestSPE()
+    p_all <- .categoryPalette(spe, "SingleR_label")
+    sub <- .forceCategorical(spe, "SingleR_label")[, spe$SingleR_label != "A"]
+    expect_identical(levels(sub$SingleR_label), c("A", "B", "C"))
+    expect_identical(names(p_all), c("A", "B", "C"))
+    expect_null(.categoryPalette(spe, "total"))
+})
+
+test_that("panels export their plot (PDF) and tables (CSV)", {
+    withr::local_dir(withr::local_tempdir())
+    spe <- .makeTestSPE()
+    f <- .exportOutput(RegionComparePanel(PanelId = 1L), spe, list(), list())
+    expect_true(all(file.exists(f)))
+    expect_match(f[1], "[.]pdf$")
+})
+
+test_that("plot panels draw highlighted categories as points", {
+    skip_if_not_installed("SpaceTrooper")
+    spe <- .makeTestVisiumHDSPE()
+    p <- .generateOutput(SpatialPlotPanel(ColorBy = "Level1",
+                                            UsePolygons = FALSE), spe)
+    expect_s3_class(p, "ggplot")
+    p <- .generateOutput(SpatialPlotPanel(ColorBy = "Level1",
+        UsePolygons = FALSE, Highlight = "Tumor"), spe)
+    expect_s3_class(p, "ggplot")
+})

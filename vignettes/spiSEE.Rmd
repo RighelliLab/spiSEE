@@ -145,6 +145,11 @@ getPlatform(spe)
     goes back to the whole dataset; a second click on a selected tile or
     cell removes it. A selection can also be given at launch with
     `selection =`.
+* **Save and compare regions**: type a name under the map and press
+    *Save region* to keep the applied selection; *Show* applies it again.
+    The *Region Comparison* panel lists the saved regions and compares two
+    of them, or one with the whole section (below). Regions can also be
+    given at launch with `regions =`.
 * **Compute when ready**: statistics, gene rankings and niches recompute
     only when *Compute* is pressed, on the current region and parameters.
     Results computed beforehand and stored in the object (niches, domains)
@@ -159,7 +164,8 @@ getPlatform(spe)
 panels <- data.frame(
     Panel = c("`SpatialMapPanel`", "`SpatialPlotPanel`", "`SpatialQCPanel`",
                 "`FOVZoomPanel` (CosMx)", "`FOVStatsPanel` (CosMx)",
-                "`SpatialStatsPanel`", "`SVGPanel`", "`SpatialNichePanel`"),
+                "`SpatialStatsPanel`", "`SVGPanel`", "`SpatialNichePanel`",
+                "`RegionComparePanel`"),
     Shows = c(
         "the tissue as FOV tiles (CosMx) or cells; region selection",
         "cells or polygons coloured by an annotation, a QC metric or a gene",
@@ -170,12 +176,17 @@ panels <- data.frame(
         "spatial statistics, listed below",
         paste("genes ranked by Moran's I on the region; a click shows the",
                 "gene in a linked spatial plot"),
-        "niches, neighbourhood composition and entropy, spatial domains"),
+        "niches, neighbourhood composition and entropy, spatial domains",
+        paste("saved regions, and two regions (or one and the whole",
+                "section) compared, see below")),
     `Main parameters` = c(
-        "—", "`ColorBy`, `UsePolygons`, `PointSize`", "`Metric`, `UseFences`",
+        "saved regions (`SavedRegions`)",
+        "`ColorBy`, `Highlight`, `UsePolygons`, `PointSize`",
+        "`Metric`, `UseFences`",
         "`ColorBy`", "—", "`PlotType`, `Genes`, `LabelCol`, `K`, `Alpha`",
         "`TopN`, `K`, `LinkedPanel`",
-        "`PlotType`, `LabelCol`, `K`, `NNiches`, `Lambda`"),
+        "`PlotType`, `LabelCol`, `K`, `NNiches`, `Lambda`",
+        "`RegionA`, `RegionB`, `Statistic`, `FocusType`, `LabelCol`, `K`"),
     check.names = FALSE)
 knitr::kable(panels)
 ```
@@ -207,6 +218,34 @@ The niche panel shows:
 | Spatial domains on tissue | `domain_map` |
 | Expression clusters on tissue | `cluster_map` |
 | Domains vs expression clusters | `domain_vs_cluster` |
+
+## Comparing regions
+
+A statistic computed on a whole section averages over all its structures:
+an association that holds in one structure can be diluted, or ranked
+behind another, by the rest of the section. The *Region Comparison* panel
+computes the same statistic on two regions, each with its own
+neighbour graph, and shows them side by side:
+
+| Comparison | `Statistic` |
+|---|---|
+| Share of each cell type | `composition` |
+| Neighbours of one cell type (`FocusType`), or the cell-type pairs whose co-occurrence differs most | `cooccurrence` |
+| Moran's I ranks of the same genes in both regions | `genes` |
+
+Co-occurrence is shown as log2(observed / expected neighbour pairs),
+which, unlike the join-count z-score, does not grow with the number of
+cells, so regions of different size can be compared. The number of
+observed pairs is printed next to each label: ratios resting on a few
+pairs are noisy. The whole section contains every region, so a comparison
+with it describes how a region differs; it is not a statistical test.
+
+```{r regions, eval = FALSE}
+app <- spiSEE(spe, regions = list(left = c("1", "2"), right = c("3", "4")))
+```
+
+The download button of iSEE exports each spiSEE panel: plots as PDF, and
+the tables behind the comparisons and the gene ranking as CSV.
 
 # Niches and spatial domains outside the app
 
