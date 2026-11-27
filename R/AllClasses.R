@@ -114,5 +114,5 @@ setClass("RegionComparePanel", contains = "SpatialPanelBase",
 #' @export
 setClass("RegionExpressionPanel", contains = "SpatialPanelBase",
     slots = c(Regions = "character", Genes = "character",
-        PlotType = "character", RegionIds = "character",
-        ComputeTrigger = "character"))
+        PlotType = "character", K = "integer", TopN = "integer",
+        RegionIds = "character", ComputeTrigger = "character"))

@@ -83,3 +83,42 @@ test_that("the analysis layout includes the expression panel", {
     expect_identical(sum(is_expr), 1L)
     expect_identical(p[[which(is_expr)]]@Regions, c("core", "Whole section"))
 })
+
+test_that("spatially variable genes are ranked in every region", {
+    skip_on_cran()
+    spe <- .makeTestSPE(n_cells = 160, n_genes = 12)
+    ids <- c(a = "1,2", b = "3,4", `Whole section` = "")
+    chosen <- rownames(spe)[12]
+    res <- suppressWarnings(suppressMessages(.expressionResult(spe, ids,
+        chosen, "svg", k = 6L, top_n = 5L)))
+    expect_s3_class(res$plot, "ggplot")
+    expect_setequal(grep("^rank_", names(res$table), value = TRUE),
+                    paste0("rank_", names(ids)))
+    # the chosen gene is ranked and shown even outside the top N
+    expect_true(chosen %in% res$table$gene)
+    expect_true(chosen %in% res$plot$data$gene)
+    expect_identical(nlevels(res$plot$data$region), 3L)
+    # no genes needed for this plot
+    expect_s3_class(suppressWarnings(suppressMessages(.expressionResult(spe,
+        ids, character(0), "svg", k = 6L, top_n = 5L)))$table, "data.frame")
+    # a region too small for k: a message naming it
+    small <- .expressionResult(spe, c(a = "1", b = "2"), chosen, "svg",
+                                k = 100L)
+    expect_null(small$table)
+})
+
+test_that("K and TopN are checked and used by the panel", {
+    x <- RegionExpressionPanel(PlotType = "svg", K = 8, TopN = 50)
+    expect_identical(c(x@K, x@TopN), c(8L, 50L))
+    expect_error(RegionExpressionPanel(K = 1), "K")
+    expect_error(RegionExpressionPanel(TopN = 0), "TopN")
+})
+
+test_that("gene labels are spread apart, keeping their order", {
+    y <- c(-0.30, -0.31, -1, -0.32, 0)
+    v <- .spreadLabels(y, gap = 0.1)
+    expect_true(all(abs(diff(sort(v))) >= 0.1 - 1e-9))
+    expect_identical(order(v), order(y))
+    expect_equal(max(v), max(y))                 # the top label stays put
+    expect_equal(.spreadLabels(c(0, -1, -2), 0.1), c(0, -1, -2))
+})

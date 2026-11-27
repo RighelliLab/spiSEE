@@ -37,6 +37,8 @@ RegionExpressionPanel(
   Regions = c(.REGION_CURRENT, .REGION_WHOLE),
   Genes = character(0),
   PlotType = "dotplot",
+  K = 10L,
+  TopN = 200L,
   ...
 )
 }
@@ -67,7 +69,12 @@ method.}
 
 \item{Genes}{Genes to show (row names of the object).}
 
-\item{PlotType}{\code{"dotplot"} or \code{"violin"}.}
+\item{PlotType}{\code{"dotplot"}, \code{"violin"} or \code{"svg"}.}
+
+\item{K}{Number of spatial neighbours per cell (\code{"svg"}).}
+
+\item{TopN}{Number of most expressed genes of each region to rank
+(\code{"svg"}).}
 }
 \value{
 A \code{RegionExpressionPanel} object.
@@ -75,14 +82,23 @@ A \code{RegionExpressionPanel} object.
 \description{
 iSEE panel that shows the expression of chosen genes in any number of
 regions: regions saved on the \code{\link[=SpatialMapPanel]{SpatialMapPanel()}}, the current
-selection, or the whole section. On \emph{Compute}, it draws either a dot
-plot (colour: mean log-expression; size: percentage of the region's cells
-in which the gene is detected) or violins of the log-expression of the
-cells of each region. The export writes the plot (PDF) and the table of
-cells, mean log-expression and percentage expressing per region and gene
-(CSV).
+selection, or the whole section. On \emph{Compute}, it draws one of:
 }
 \details{
+\itemize{
+\item \code{"dotplot"}: colour, mean log-expression; size, percentage of the
+region's cells in which the gene is detected.
+\item \code{"violin"}: log-expression of the cells of each region.
+\item \code{"svg"}: Moran's I ranks (Voyager) of the same genes in every region,
+each region with its own k-nearest-neighbour graph: the \code{TopN} most
+expressed genes of each region plus the chosen \code{Genes}; shown are the
+best genes of each region and the chosen ones.
+}
+
+The export writes the plot (PDF) and its table (CSV): cells, mean
+log-expression and percentage expressing per region and gene, or the
+Moran's I rank of each gene in each region.
+
 Expression is read from the \code{logcounts} assay; a cell expresses a gene
 when its log-expression is above 0. Regions may overlap (the whole
 section contains every region), so the values describe the regions and

@@ -12,9 +12,10 @@
   observed counts) and Moran's I ranks of the same genes.
 * New `RegionExpressionPanel`: expression of chosen genes in any number
   of regions (saved regions, the current selection, the whole section),
-  as a dot plot (mean log-expression and % of cells expressing) or as
-  violins of the per-cell log-expression; export as PDF and CSV. Part of
-  the analysis layout.
+  as a dot plot (mean log-expression and % of cells expressing), as
+  violins of the per-cell log-expression, or as the Moran's I ranks of the
+  spatially variable genes in every region (the chosen genes added and
+  labelled in bold); export as PDF and CSV. Part of the analysis layout.
 * Cell polygons are drawn by default whenever the dataset has them
   (previously only up to 20,000 cells), in the spatial plots and niche
   maps; the maps of local Moran's I and local clusters also draw the

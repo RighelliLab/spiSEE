@@ -259,7 +259,8 @@ with it describes how a region differs; it is not a statistical test.
 The *Region Expression* panel shows the expression of chosen genes in any
 number of regions (saved regions, the current selection, the whole
 section): as a dot plot of the mean log-expression and the percentage of
-cells expressing each gene, or as violins of the per-cell log-expression.
+cells expressing each gene, as violins of the per-cell log-expression, or
+as the Moran's I ranks of the spatially variable genes in every region.
 
 ```{r regions, eval = FALSE}
 app <- spiSEE(spe, regions = list(left = c("1", "2"), right = c("3", "4")))
