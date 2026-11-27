@@ -260,7 +260,7 @@ test_that("markers against the whole section use the rest of the section", {
     rest <- spe[, !spe$fov %in% c("1", "2")]
     ref <- .markerTable(a, rest)
     expect_equal(res$table$logFC, ref$logFC)
-    expect_match(res$plot$labels$caption, "not independent")
+    expect_match(gsub("\n", " ", res$plot$labels$caption), "not independent")
     expect_true(any(grepl("Rest of the section",
                             levels(res$plot$data$higher_in))))
     # too few cells on one side: a message
