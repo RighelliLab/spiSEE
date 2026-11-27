@@ -82,6 +82,7 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
     S4Vectors::metadata(spe)$spiSEE_fingerprint <- .datasetFingerprint(spe)
     if (is.null(initial))
         initial <- .defaultPanels(spe, mode, selection, regions)
+    else initial <- .addRegionsToMap(initial, regions)
     args <- list(...)
     if (is.null(args$extra)) args$extra <- .extraPanels(spe)
     if (is.null(args$appTitle)) args$appTitle <- title
@@ -171,6 +172,22 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
             paste(utils::head(bad, 5), collapse = ", "),
             if (length(bad) > 5) ", ...", call. = FALSE)
     paste(setdiff(ids, bad), collapse = ",")
+}
+
+# With a custom `initial` layout, regions given at launch go to the first
+# overview map that has none yet (the default layouts set them already).
+.addRegionsToMap <- function(initial, regions) {
+    if (!length(regions)) return(initial)
+    is_map <- vapply(initial, methods::is, logical(1), "SpatialMapPanel")
+    if (!any(is_map)) {
+        warning("'regions' ignored: 'initial' has no SpatialMapPanel",
+                call. = FALSE)
+        return(initial)
+    }
+    i <- which(is_map)[1]
+    if (!length(initial[[i]]@SavedRegions))
+        initial[[i]]@SavedRegions <- regions
+    initial
 }
 
 # Regions given at launch: a named character vector of comma-separated ids,

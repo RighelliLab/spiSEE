@@ -39,6 +39,23 @@ test_that("regions given at launch are checked like the selection", {
     expect_identical(panels[[1]]@SavedRegions, c(a = "1"))
 })
 
+test_that("regions reach the map of a custom initial layout", {
+    r <- c(core = "1,2")
+    init <- .addRegionsToMap(list(SpatialPlotPanel(), SpatialMapPanel()), r)
+    expect_identical(init[[2]]@SavedRegions, r)
+    # regions already set on the map are kept
+    kept <- c(other = "3")
+    init <- .addRegionsToMap(list(SpatialMapPanel(SavedRegions = kept)), r)
+    expect_identical(init[[1]]@SavedRegions, kept)
+    # no map: warned, layout unchanged
+    expect_warning(init <- .addRegionsToMap(list(SpatialPlotPanel()), r),
+                    "no SpatialMapPanel")
+    expect_length(init, 1)
+    expect_identical(.addRegionsToMap(list(SpatialMapPanel()),
+                                        character(0))[[1]]@SavedRegions,
+                        character(0))
+})
+
 test_that("region names resolve to ids when Compute is pressed", {
     saved <- c(core = "1,2")
     x <- RegionComparePanel(RegionA = "core", RegionB = "Whole section",
