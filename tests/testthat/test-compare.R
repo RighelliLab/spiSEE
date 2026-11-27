@@ -232,7 +232,7 @@ test_that("plot panels draw highlighted categories as points", {
     expect_s3_class(p, "ggplot")
 })
 
-test_that("marker genes: Welch t-test matching t.test(), BH FDR", {
+test_that("marker genes are effect sizes: log2 FC and % expressing", {
     spe <- .makeTestSPE(n_cells = 80, n_genes = 10)
     a <- spe[, spe$fov %in% c("1", "2")]
     b <- spe[, !spe$fov %in% c("1", "2")]
@@ -240,14 +240,13 @@ test_that("marker genes: Welch t-test matching t.test(), BH FDR", {
     xa <- as.matrix(SingleCellExperiment::logcounts(a))
     xb <- as.matrix(SingleCellExperiment::logcounts(b))
     for (g in tb$gene[1:3]) {
-        ref <- stats::t.test(xa[g, ], xb[g, ], var.equal = FALSE)
         row <- tb[tb$gene == g, ]
-        expect_equal(row$t, unname(ref$statistic), tolerance = 1e-8)
-        expect_equal(row$p_value, ref$p.value, tolerance = 1e-8)
         expect_equal(row$logFC, mean(xa[g, ]) - mean(xb[g, ]))
+        expect_equal(row$diff_percent,
+                        100 * (mean(xa[g, ] > 0) - mean(xb[g, ] > 0)))
     }
-    expect_equal(tb$FDR, stats::p.adjust(tb$p_value, "BH"))
-    expect_false(is.unsorted(tb$FDR))
+    expect_false(is.unsorted(-abs(tb$logFC)))
+    expect_false(any(c("p_value", "FDR") %in% names(tb)))
 })
 
 test_that("markers against the whole section use the rest of the section", {
@@ -256,10 +255,11 @@ test_that("markers against the whole section use the rest of the section", {
     res <- .compareRegions(a, spe, "markers", NA_character_,
                             nmA = "left", nmB = "Whole section")
     expect_s3_class(res$plot, "ggplot")
-    expect_true(all(c("gene", "logFC", "FDR") %in% names(res$table)))
+    expect_true(all(c("gene", "logFC", "diff_percent") %in%
+                    names(res$table)))
     rest <- spe[, !spe$fov %in% c("1", "2")]
     ref <- .markerTable(a, rest)
-    expect_equal(res$table$t, ref$t)
+    expect_equal(res$table$logFC, ref$logFC)
     expect_match(res$plot$labels$caption, "not independent")
     expect_true(any(grepl("Rest of the section",
                             levels(res$plot$data$higher_in))))
@@ -273,7 +273,7 @@ test_that("the marker table is shown with the region names", {
     tb <- .markerTable(spe[, spe$fov == "1"], spe[, spe$fov != "1"])
     dt <- .markerDisplay(tb, "core", "Whole section")
     expect_s3_class(dt, "datatables")
-    expect_true(all(c("Mean core", "Mean rest", "% core", "FDR") %in%
-                    names(dt$x$data)))
-    expect_type(dt$x$data$FDR, "double")
+    expect_true(all(c("Mean core", "Mean rest", "% core",
+                        "Difference in %") %in% names(dt$x$data)))
+    expect_false("FDR" %in% names(dt$x$data))
 })

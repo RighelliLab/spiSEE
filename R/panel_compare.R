@@ -141,8 +141,8 @@ setMethod(".defineInterface", "RegionComparePanel",
             "whole section contains every region: a comparison with it",
             "describes how the region differs, not an independent test.",
             "Marker genes: the region against the rest of the section (or",
-            "against the other region, without their shared cells).",
-            .MARKER_CAVEAT)))
+            "against the other region, without their shared cells), as",
+            "effect sizes.", .MARKER_CAVEAT)))
 })
 
 #' @rdname RegionComparePanel
@@ -280,13 +280,11 @@ setMethod(".createObservers", "RegionComparePanel",
     out <- data.frame(Gene = tb$gene, `log2 FC` = round(tb$logFC, 2),
         a = round(tb$mean_A, 2), b = round(tb$mean_B, 2),
         pa = round(tb$percent_A), pb = round(tb$percent_B),
-        FDR = tb$FDR, check.names = FALSE)
+        `Difference in %` = round(tb$diff_percent), check.names = FALSE)
     names(out)[3:6] <- c(paste("Mean", nmA), paste("Mean", nmB),
                             paste("%", nmA), paste("%", nmB))
-    # FDR kept numeric (sorting) and shown with 2 significant digits.
-    DT::formatSignif(DT::datatable(out, rownames = FALSE, selection = "none",
-        options = list(pageLength = 10, order = list(list(6, "asc")))),
-        "FDR", digits = 2)
+    DT::datatable(out, rownames = FALSE, selection = "none",
+        options = list(pageLength = 10, order = list(list(1, "desc"))))
 }
 
 # Region menus of one comparison panel, keeping its choices when still
@@ -316,14 +314,15 @@ setMethod(".createObservers", "RegionComparePanel",
 #'   is shown next to each label.
 #' * `"genes"`: Moran's I ranks (Voyager) of the same genes, the `TopN`
 #'   most expressed of either region, in both regions.
-#' * `"markers"`: genes higher in one region than in the other, with a
-#'   volcano plot and a table: Welch t-test on the log-expression of the
-#'   genes detected in at least 5% of the cells of either side (as the
-#'   default pairwise test of `scran::findMarkers()`), Benjamini-Hochberg
-#'   FDR. Against `"Whole section"`, the region is tested against the rest
+#' * `"markers"`: genes higher in one region than in the other, as effect
+#'   sizes: log2 fold change (difference of mean log-expression) against
+#'   the difference in the percentage of cells expressing the gene, for the
+#'   genes detected in at least 5% of the cells of either side, with a
+#'   table. Against `"Whole section"`, the region is compared with the rest
 #'   of the section; against another region, their shared cells are left
-#'   out. Cells of one section are not independent replicates, so the
-#'   p-values are optimistic: read them as a ranking.
+#'   out. No p-values: cells of one section are not independent replicates
+#'   and any contiguous region differs from the rest, so a test would call
+#'   most genes significant; testing needs several sections (pseudobulk).
 #'
 #' Each region gets its own k-nearest-neighbour graph, so every cell has
 #' its k neighbours inside its region. The whole section contains every

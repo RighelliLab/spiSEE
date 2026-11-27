@@ -253,75 +253,67 @@
 
 # Marker genes ---------------------------------------------------------------
 
-.MARKER_CAVEAT <- paste("Cells of one section are not independent",
-    "replicates: p-values are optimistic and best read as a ranking.")
+.MARKER_CAVEAT <- paste("Effect sizes, no p-values: cells of one section",
+    "are not independent replicates, and any contiguous region differs from",
+    "the rest. Testing needs several sections (pseudobulk).")
 
-# Welch t-test of the log-expression of every gene detected in at least
-# min_pct % of the cells of either side (as scran::findMarkers' default
-# pairwise t-test), with Benjamini-Hochberg FDR. logFC: difference of mean
-# log-expression (A - B), i.e. log2 fold change for log2-scale logcounts.
+# Effect sizes of every gene detected in at least min_pct % of the cells of
+# either side: logFC, the difference of mean log-expression (A - B, i.e.
+# log2 fold change for log2-scale logcounts), and the difference in the
+# percentage of cells expressing it. Sorted by |logFC|.
 .markerTable <- function(seA, seB, min_pct = 5) {
     xa <- SingleCellExperiment::logcounts(seA)
     xb <- SingleCellExperiment::logcounts(seB)
-    na <- ncol(xa)
-    nb <- ncol(xb)
     ma <- Matrix::rowMeans(xa)
     mb <- Matrix::rowMeans(xb)
-    va <- pmax((Matrix::rowMeans(xa^2) - ma^2) * na / (na - 1), 0)
-    vb <- pmax((Matrix::rowMeans(xb^2) - mb^2) * nb / (nb - 1), 0)
     pa <- 100 * Matrix::rowMeans(xa > 0)
     pb <- 100 * Matrix::rowMeans(xb > 0)
-    se2 <- va / na + vb / nb
-    t <- (ma - mb) / sqrt(se2)
-    df <- se2^2 / ((va / na)^2 / (na - 1) + (vb / nb)^2 / (nb - 1))
-    p <- 2 * stats::pt(-abs(t), df)
     tb <- data.frame(gene = rownames(xa), logFC = ma - mb, mean_A = ma,
-        mean_B = mb, percent_A = pa, percent_B = pb, t = t, p_value = p,
-        row.names = NULL)
-    tb <- tb[pmax(pa, pb) >= min_pct & is.finite(tb$t), , drop = FALSE]
-    tb$FDR <- stats::p.adjust(tb$p_value, method = "BH")
-    tb[order(tb$FDR, -abs(tb$logFC)), , drop = FALSE]
+        mean_B = mb, percent_A = pa, percent_B = pb,
+        diff_percent = pa - pb, row.names = NULL)
+    tb <- tb[pmax(pa, pb) >= min_pct, , drop = FALSE]
+    tb[order(-abs(tb$logFC), -abs(tb$diff_percent)), , drop = FALSE]
 }
 
 .compareMarkers <- function(seA, seB, labA, labB, n_label = 10L,
-                            fdr = 0.05, min_lfc = 0.25) {
+                            min_lfc = 0.25, min_diff = 10) {
     if (ncol(seA) < 3 || ncol(seB) < 3)
         return(.notAvailableResult(
-            "Each side needs at least 3 cells to test marker genes."))
+            "Each side needs at least 3 cells to compare genes."))
     if (!"logcounts" %in% SummarizedExperiment::assayNames(seA))
         return(.notAvailableResult("No 'logcounts' assay in the object."))
     tb <- .markerTable(seA, seB)
-    if (!nrow(tb)) return(.notAvailableResult("No gene to test."))
-    tb$higher_in <- ifelse(tb$FDR < fdr & tb$logFC >= min_lfc, labA,
-        ifelse(tb$FDR < fdr & tb$logFC <= -min_lfc, labB, "not significant"))
+    if (!nrow(tb)) return(.notAvailableResult("No gene to compare."))
+    tb$higher_in <- ifelse(tb$logFC >= min_lfc & tb$diff_percent >= min_diff,
+        labA, ifelse(tb$logFC <= -min_lfc & tb$diff_percent <= -min_diff,
+        labB, "smaller difference"))
     d <- tb
-    d$y <- pmin(-log10(pmax(d$FDR, 1e-300)), 300)
-    top <- function(side) {
-        z <- d[d$higher_in == side, , drop = FALSE]
-        utils::head(z[order(z$FDR, -abs(z$logFC)), , drop = FALSE], n_label)
-    }
+    top <- function(side) utils::head(d[d$higher_in == side, , drop = FALSE],
+                                        n_label)
     lab <- rbind(top(labA), top(labB))
     cols <- stats::setNames(c(.COMPARE_COLS, "grey75"),
-                            c(labA, labB, "not significant"))
+                            c(labA, labB, "smaller difference"))
     d$higher_in <- factor(d$higher_in, levels = names(cols))
-    p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$logFC, y = .data$y,
-            colour = .data$higher_in)) +
-        ggplot2::geom_vline(xintercept = c(-min_lfc, min_lfc),
-            linetype = "dashed", linewidth = 0.3, colour = "grey50") +
-        ggplot2::geom_hline(yintercept = -log10(fdr), linetype = "dashed",
-            linewidth = 0.3, colour = "grey50") +
-        ggplot2::geom_point(size = 1.6, alpha = 0.8) +
+    p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$logFC,
+            y = .data$diff_percent, colour = .data$higher_in)) +
+        ggplot2::geom_hline(yintercept = 0, linewidth = 0.3,
+                            colour = "grey50") +
+        ggplot2::geom_vline(xintercept = 0, linewidth = 0.3,
+                            colour = "grey50") +
+        ggplot2::geom_point(size = 1.8, alpha = 0.8) +
         ggplot2::geom_text(data = lab, ggplot2::aes(label = .data$gene),
             vjust = -0.6, size = 4, fontface = "italic", check_overlap = TRUE,
             show.legend = FALSE) +
         ggplot2::scale_colour_manual(values = cols, name = "Higher in",
                                         drop = FALSE) +
         ggplot2::labs(x = sprintf("log2 fold change (%s vs %s)", labA, labB),
-            y = "-log10 FDR", title = "Marker genes",
-            caption = paste0(sprintf(paste("Welch t-test on log-expression,",
-                "%d genes detected in >= 5%% of the cells of either side;",
-                "coloured: FDR < %g and |log2 FC| >= %g.\n"), nrow(tb), fdr,
-                min_lfc), .MARKER_CAVEAT)) +
+            y = "Difference in % of cells expressing",
+            title = "Marker genes (effect sizes)",
+            caption = paste(strwrap(paste(sprintf(paste("%d genes detected",
+                "in >= 5%% of the cells of either side; coloured: |log2 FC|",
+                ">= %g and a difference of >= %g%% of cells."), nrow(tb),
+                min_lfc, min_diff), .MARKER_CAVEAT), width = 95),
+                collapse = "\n")) +
         ggplot2::theme_minimal(base_size = 15) +
         ggplot2::theme(legend.position = "top",
                         panel.grid.minor = ggplot2::element_blank(),
