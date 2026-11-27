@@ -118,6 +118,18 @@ test_that("co-occurrence is compared as observed / expected per pair", {
     expect_null(tiny$table)
 })
 
+test_that("neighbours of one type: frequent partners, the strongest first", {
+    spe <- .makeTestSPE(n_cells = 150)
+    a <- spe[, spe$fov %in% c("1", "2", "3")]
+    res <- .compareCooccurrence(a, spe, "SingleR_label", "A", 6L, "left",
+                                "all", n_top = 2L, min_pairs = 1L)
+    expect_s3_class(res$plot, "ggplot")
+    expect_lte(nrow(res$plot$data), 2)
+    none <- .compareCooccurrence(a, spe, "SingleR_label", "A", 6L, "left",
+                                    "all", min_pairs = 1e6)
+    expect_null(none$table)
+})
+
 test_that("cell types absent from a region give no NaN join counts", {
     spe <- .makeTestSPE(n_cells = 120)
     sub <- spe[, spe$SingleR_label != "C"]

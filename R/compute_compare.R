@@ -147,10 +147,16 @@
         if (!nrow(sub))
             return(.notAvailableResult(sprintf(
                 "No '%s' cells with neighbours in these regions", focus)))
-        partner <- ifelse(sub$a == focus, sub$b, sub$a)
+        # Partners seen at least min_pairs times in one region, the n_top
+        # strongest: rare pairs give unstable ratios and crowd the plot.
+        seen <- pmax(sub$observed_A, sub$observed_B, na.rm = TRUE)
+        sub <- sub[!is.na(seen) & seen >= min_pairs, , drop = FALSE]
+        if (!nrow(sub))
+            return(.notAvailableResult(sprintf(paste("No neighbour of '%s'",
+                "seen %d times in either region"), focus, min_pairs)))
         best <- pmax(sub$log2_oe_A, sub$log2_oe_B, na.rm = TRUE)
-        sub <- sub[order(-best), , drop = FALSE]
-        partner <- partner[order(-best)]
+        sub <- utils::head(sub[order(-best), , drop = FALSE], n_top)
+        partner <- ifelse(sub$a == focus, sub$b, sub$a)
         title <- sprintf("Neighbours of %s (%s, k = %d)", focus, lab, k)
     } else {
         seen <- pmax(m$observed_A, m$observed_B, na.rm = TRUE)
@@ -171,8 +177,9 @@
         vline = 0, caption = paste0("In brackets: observed neighbour pairs ",
             "in each region. Ratios use a pseudocount of 0.5, so a pair never ",
             "observed still has a value.",
-            if (!nzchar(focus)) sprintf(paste0(" Pairs observed at least %d ",
-                "times in one region."), min_pairs)))
+            sprintf(paste0(" Pairs observed at least %d times in one ",
+                "region%s."), min_pairs, if (nzchar(focus))
+                sprintf("; the %d strongest", n_top) else "")))
     list(plot = p, table = m)
 }
 
