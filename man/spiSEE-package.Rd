@@ -16,6 +16,14 @@ genes, cellular niches and spatial domains.
 Start with \code{\link[=spiSEE]{spiSEE()}}; the panel classes can also be mixed with any
 standard iSEE panel.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/RighelliLab/spiSEE}
+  \item Report bugs at \url{https://github.com/RighelliLab/spiSEE/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Emile Danvin \email{emile.danvin@gmail.com} (\href{https://orcid.org/0009-0000-0913-6893}{ORCID})
 

@@ -40,15 +40,15 @@ SVGPanel(TopN = 200L, K = 6L, LinkedPanel = "", ...)
 
 \item{se}{The \code{SpatialExperiment} being explored.}
 
-\item{select_info}{A list of selection information, passed by iSEE.}
-
-\item{...}{Other slots: \code{Selection}, and \code{ComputeTrigger} (see
-\code{\link[=SpatialStatsPanel]{SpatialStatsPanel()}}).}
-
 \item{all_memory, all_contents}{iSEE's full panel-state list and the
 current selection contents of every panel, passed to
 \code{.generateOutput()} for export/snapshot but unused by this package's
 own panels (selection is handled client-side, see \code{SpatialMapPanel}).}
+
+\item{select_info}{A list of selection information, passed by iSEE.}
+
+\item{...}{Other slots: \code{Selection}, and \code{ComputeTrigger} (see
+\code{\link[=SpatialStatsPanel]{SpatialStatsPanel()}}).}
 
 \item{output, pObjects, rObjects}{The app's Shiny output list and the
 persistent/reactive state environments iSEE passes to every panel

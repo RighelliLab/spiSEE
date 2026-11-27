@@ -227,11 +227,10 @@ behind another, by the rest of the section. The *Region Comparison* panel
 computes the same statistic on two regions, each with its own
 neighbour graph, and shows them side by side:
 
-| Comparison | `Statistic` |
-|---|---|
-| Share of each cell type | `composition` |
-| Neighbours of one cell type (`FocusType`), or the cell-type pairs whose co-occurrence differs most | `cooccurrence` |
-| Moran's I ranks of the same genes in both regions | `genes` |
+- `composition`: share of each cell type.
+- `cooccurrence`: neighbours of one cell type (`FocusType`), or the
+  cell-type pairs whose co-occurrence differs most.
+- `genes`: Moran's I ranks of the same genes in both regions.
 
 Co-occurrence is shown as log2(observed / expected neighbour pairs),
 which, unlike the join-count z-score, does not grow with the number of
