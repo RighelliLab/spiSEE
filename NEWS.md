@@ -15,6 +15,10 @@
   and the comparison tables as CSV.
 * Join counts drop cell types absent from the region, which gave NaN
   rows in the co-occurrence heatmap.
+* Vignettes: the deprecation messages that `spatialPerCellQC()` prints
+  (from scuttle functions called inside SpaceTrooper) are hidden in the
+  QC chunk.
+* Polygon checkbox label: "slower on large regions".
 
 # spiSEE 0.99.3
 
