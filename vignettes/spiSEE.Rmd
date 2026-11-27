@@ -235,7 +235,11 @@ A statistic computed on a whole section averages over all its structures:
 an association that holds in one structure can be diluted, or ranked
 behind another, by the rest of the section. The *Region Comparison* panel
 computes the same statistic on two regions, each with its own
-neighbour graph, and shows them side by side:
+neighbour graph, and shows them side by side. To compare two selections,
+validate the first on the overview map and press *Current selection →
+Region*, then validate the second and press *Current selection → Compared
+with*; regions saved on the map under a name, and the whole section, can
+be chosen too. Three statistics are available:
 
 - `composition`: share of each cell type.
 - `cooccurrence`: neighbours of one cell type (`FocusType`), or the

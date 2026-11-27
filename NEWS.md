@@ -4,7 +4,9 @@
   under a name, shown again or deleted; regions can also be given at
   launch (`spiSEE(regions = ...)`).
 * New `RegionComparePanel`: lists the saved regions (cells, main cell
-  types) and compares two of them, or one with the whole section, for
+  types) and compares two of them, or one with the whole section; the
+  buttons *Current selection → Region / Compared with* turn the selection
+  validated on the map into a region in one click. It compares
   cell-type composition, cell-type co-occurrence (neighbours of one cell
   type, or the pairs that differ most; log2 observed / expected with the
   observed counts) and Moran's I ranks of the same genes.

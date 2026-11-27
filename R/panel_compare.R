@@ -59,6 +59,27 @@ setValidity("RegionComparePanel", function(object) {
     x
 }
 
+# "Current selection -> A / B": the selection applied on the map becomes the
+# saved region "Selection A" (or B) and the panel's RegionA (or RegionB),
+# without typing a name. Returns the new memory, or an error message.
+.SNAPSHOT_NAMES <- c(RegionA = "Selection A", RegionB = "Selection B")
+
+.snapshotRegion <- function(memory, enc, slot = c("RegionA", "RegionB")) {
+    slot <- match.arg(slot)
+    is_map <- vapply(memory, methods::is, logical(1), "SpatialMapPanel")
+    if (!any(is_map))
+        return(list(error = paste("Add an overview map to the app to",
+                                    "select regions.")))
+    map <- names(memory)[which(is_map)[1]]
+    name <- .SNAPSHOT_NAMES[[slot]]
+    res <- .addSavedRegion(memory[[map]]@SavedRegions, name,
+                            memory[[enc]]@Selection)
+    if (!is.null(res$error)) return(res)
+    memory[[map]]@SavedRegions <- res$regions
+    methods::slot(memory[[enc]], slot) <- name
+    list(memory = memory, map = map, name = name)
+}
+
 #' @rdname RegionComparePanel
 #' @export
 setMethod(".fullName", "RegionComparePanel", function(x) "Region Comparison")
@@ -91,13 +112,17 @@ setMethod(".defineInterface", "RegionComparePanel",
     regions <- .regionChoices(character(0), c(x@RegionA, x@RegionB))
     list(iSEE::collapseBox(
         id = paste0(enc, "_DataBoxOpen"), title = "Comparison", open = TRUE,
-        shiny::helpText("Save regions on the overview map (Validate, then",
-                        "Save region), then compare two of them, or one",
-                        "with the whole section."),
+        shiny::helpText("Validate a selection on the overview map, then",
+                        "use it as Region or as Compared with; or pick",
+                        "regions saved on the map, or the whole section."),
         shiny::selectInput(paste0(enc, "_RegionA"), "Region:",
                             choices = regions, selected = x@RegionA),
+        shiny::actionButton(paste0(enc, "_SnapshotA"),
+            "Current selection \u2192 Region", class = "btn-sm"),
         shiny::selectInput(paste0(enc, "_RegionB"), "Compared with:",
                             choices = regions, selected = x@RegionB),
+        shiny::actionButton(paste0(enc, "_SnapshotB"),
+            "Current selection \u2192 Compared with", class = "btn-sm"),
         shiny::selectInput(paste0(enc, "_Statistic"), "Statistic:",
                             choices = .COMPARE_STATS, selected = x@Statistic),
         shiny::selectInput(paste0(enc, "_LabelCol"), "Cell-type column:",
@@ -212,6 +237,20 @@ setMethod(".createObservers", "RegionComparePanel",
         shiny::updateSelectizeInput(session, paste0(enc, "_FocusType"),
             choices = .focusChoices(se, lab), selected = "*")
     }, ignoreInit = TRUE)
+    for (slot in c("RegionA", "RegionB")) local({
+        sl <- slot
+        btn <- paste0(enc, "_Snapshot", substr(sl, 7, 7))
+        shiny::observeEvent(input[[btn]], {
+            res <- .snapshotRegion(pObjects$memory, enc, sl)
+            if (!is.null(res$error)) {
+                shiny::showNotification(res$error, type = "warning")
+                return()
+            }
+            pObjects$memory <- res$memory
+            .regionsChanged(res$map, session, pObjects, rObjects,
+                            selected = res$name)
+        }, ignoreInit = TRUE)
+    })
     shiny::observeEvent(input[[paste0(enc, "_Compute")]], {
         pn <- .resolveRegionIds(pObjects$memory[[enc]],
                                 .savedRegions(pObjects))

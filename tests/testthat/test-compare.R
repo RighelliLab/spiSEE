@@ -56,6 +56,29 @@ test_that("regions reach the map of a custom initial layout", {
                         character(0))
 })
 
+test_that("the current selection becomes Selection A or B in one click", {
+    mem <- list(SpatialMapPanel1 = SpatialMapPanel(),
+        RegionComparePanel1 = RegionComparePanel(Selection = "1,2"))
+    res <- .snapshotRegion(mem, "RegionComparePanel1", "RegionA")
+    expect_identical(res$name, "Selection A")
+    expect_identical(res$memory$SpatialMapPanel1@SavedRegions,
+                        c(`Selection A` = "1,2"))
+    expect_identical(res$memory$RegionComparePanel1@RegionA, "Selection A")
+    # a new selection replaces the old snapshot; B is independent
+    mem <- res$memory
+    mem$RegionComparePanel1@Selection <- "3"
+    res <- .snapshotRegion(mem, "RegionComparePanel1", "RegionB")
+    expect_identical(res$memory$SpatialMapPanel1@SavedRegions,
+                        c(`Selection A` = "1,2", `Selection B` = "3"))
+    expect_identical(res$memory$RegionComparePanel1@RegionB, "Selection B")
+    # nothing validated, or no map: a message instead
+    mem$RegionComparePanel1@Selection <- ""
+    expect_match(.snapshotRegion(mem, "RegionComparePanel1", "RegionA")$error,
+                    "Validate")
+    expect_match(.snapshotRegion(mem["RegionComparePanel1"],
+        "RegionComparePanel1", "RegionA")$error, "overview map")
+})
+
 test_that("region names resolve to ids when Compute is pressed", {
     saved <- c(core = "1,2")
     x <- RegionComparePanel(RegionA = "core", RegionB = "Whole section",
