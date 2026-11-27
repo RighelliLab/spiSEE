@@ -26,6 +26,11 @@
 #'   the app shows one sample at a time (one map, one coordinate system).
 #'   Open one app per sample to compare them.
 #' @param title Title of the app (browser tab and header).
+#' @param colours Colours of chosen categories, used in every panel: a named
+#'   list with one element per `colData` column, each a character vector of
+#'   colours named by category, e.g.
+#'   `list(cell_type = c(Tumor = "#B2182B", Fibroblast = "darkgreen"))`.
+#'   The other categories keep the default colours.
 #' @param initial Optional list of panels; replaces the default layout.
 #' @param cache Where plot images are cached: `TRUE` (default) on disk in
 #'   [spatialCacheDir()], kept across restarts; a folder path (used only for
@@ -63,7 +68,8 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
                         cache = getOption("spiSEE.cache", TRUE),
                         cache_size = getOption("spiSEE.cache_size",
                                                 1024^3),
-                        title = "spiSEE", regions = NULL, ...) {
+                        title = "spiSEE", regions = NULL, colours = NULL,
+                        ...) {
     stopifnot(methods::is(spe, "SpatialExperiment"))
     mode <- match.arg(mode)
     spe <- .oneSample(spe, sample)
@@ -75,6 +81,7 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
     if (!is.null(platform)) spe <- setPlatform(spe, platform)
     selection <- .checkSelection(selection, spe)
     regions <- .checkRegions(regions, spe)
+    S4Vectors::metadata(spe)$spiSEE_colours <- .checkColours(colours, spe)
     if ("counts" %in% SummarizedExperiment::assayNames(spe))
         spe <- .addLogcounts(spe)
     .configurePlotCache(cache, cache_size)
@@ -193,6 +200,42 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
         initial[[i]]@SavedRegions <- regions
     initial
 }
+
+# Colours given at launch: list(column = c(category = colour)); unknown
+# columns or categories are dropped with a warning, invalid colours stop.
+.checkColours <- function(colours, spe) {
+    if (is.null(colours) || !length(colours)) return(list())
+    if (!is.list(colours) || is.null(names(colours)) ||
+        any(!nzchar(names(colours))))
+        stop("'colours' must be a named list, one element per column",
+            call. = FALSE)
+    cd <- colData(spe)
+    out <- list()
+    for (col in names(colours)) {
+        v <- colours[[col]]
+        if (!col %in% colnames(cd)) {
+            warning("'colours': no column '", col, "' in the data",
+                    call. = FALSE)
+            next
+        }
+        if (!is.character(v) || is.null(names(v)) || any(!nzchar(names(v))))
+            stop("'colours$", col, "' must be colours named by category",
+                call. = FALSE)
+        bad <- !vapply(v, .isColour, logical(1))
+        if (any(bad))
+            stop("Not a colour in 'colours$", col, "': ",
+                paste(v[bad], collapse = ", "), call. = FALSE)
+        known <- names(v) %in% as.character(unique(cd[[col]]))
+        if (any(!known))
+            warning("'colours$", col, "': unknown categories dropped: ",
+                    paste(names(v)[!known], collapse = ", "), call. = FALSE)
+        if (any(known)) out[[col]] <- v[known]
+    }
+    out
+}
+
+.isColour <- function(x)
+    !inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")
 
 # Regions given at launch: a named character vector of comma-separated ids,
 # each checked like `selection`. Empty regions are dropped.

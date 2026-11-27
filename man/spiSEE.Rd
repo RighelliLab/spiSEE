@@ -15,6 +15,7 @@ spiSEE(
   cache_size = getOption("spiSEE.cache_size", 1024^3),
   title = "spiSEE",
   regions = NULL,
+  colours = NULL,
   ...
 )
 }
@@ -51,6 +52,12 @@ the least recently used images are removed first.}
 a named list (or named character vector) of FOV or cell ids, each a
 character vector or one comma-separated string. More can be saved in
 the app from the overview map.}
+
+\item{colours}{Colours of chosen categories, used in every panel: a named
+list with one element per \code{colData} column, each a character vector of
+colours named by category, e.g.
+\code{list(cell_type = c(Tumor = "#B2182B", Fibroblast = "darkgreen"))}.
+The other categories keep the default colours.}
 
 \item{...}{Passed to \code{\link[iSEE:iSEE]{iSEE::iSEE()}}.}
 }

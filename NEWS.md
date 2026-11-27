@@ -20,6 +20,11 @@
   (previously only up to 20,000 cells), in the spatial plots and niche
   maps; the maps of local Moran's I and local clusters also draw the
   polygons. The statistics are unchanged (k-NN graph on the centroids).
+* `spiSEE(colours = )`: choose the colours of some categories (for
+  example cell types); used in every panel, the others keep the default
+  colours. Category colours now also apply when cells are drawn as points
+  (they were ignored there), and the niche composition bars use the same
+  cell-type colours as the spatial plots.
 * Default cell-type column: never a TRUE/FALSE flag (such as
   `low_QScore`) or an id column; these stay available in the menus.
 * `spiSEE(regions = ...)` also works with a custom `initial` layout.

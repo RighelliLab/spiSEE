@@ -194,8 +194,12 @@ setMethod(".defineInterface", "SpatialNichePanel",
 # Run (or reuse) the analysis needed by the requested plot.
 .nicheData <- function(x, se) {
     x <- .storedNicheDefaults(x, se)   # panels not refined by iSEE (tests)
+    full <- se
     se <- .subsetBySelection(se, x@Selection)
     lab <- if (!is.na(x@LabelCol)) x@LabelCol else .defaultLabelCol(se)
+    # Cell-type colours as in the spatial plots (whole dataset).
+    pal <- if (!is.na(lab) && lab %in% colnames(colData(full)))
+        .categoryPalette(.forceCategorical(full, lab), lab)
     wants_domains <- x@PlotType %in% c("domain_map", "cluster_map",
                                         "domain_vs_cluster")
     recompute <- nchar(x@ComputeTrigger) > 0
@@ -224,7 +228,7 @@ setMethod(".defineInterface", "SpatialNichePanel",
             se <- computeNiches(se, label_col = lab, k = x@K,
                                 n_niches = x@NNiches)
     }
-    list(se = se, lab = lab)
+    list(se = se, lab = lab, pal = pal)
 }
 
 # Checks, analysis (or a cached one) and plot. `cache` holds the results of
@@ -254,6 +258,15 @@ setMethod(".defineInterface", "SpatialNichePanel",
 setMethod(".generateOutput", "SpatialNichePanel",
             function(x, se, ...) .nicheOutput(x, se))
 
+# Colours of these cell types: the dataset's palette where known, distinct
+# colours for the others.
+.typeColours <- function(types, pal) {
+    out <- stats::setNames(.discretePalette(length(types)), types)
+    hit <- intersect(types, names(pal))
+    out[hit] <- pal[hit]
+    out
+}
+
 .nichePlot <- function(x, d, note = NULL) {
     s <- d$se
     cd <- colData(s)
@@ -282,8 +295,8 @@ setMethod(".generateOutput", "SpatialNichePanel",
                             ggplot2::aes(x = niche, y = prop,
                                         fill = celltype)) +
                 ggplot2::geom_col() + ggplot2::coord_flip() +
-                ggplot2::scale_fill_manual(values = stats::setNames(
-                    .discretePalette(ncol(comp)), colnames(comp))) +
+                ggplot2::scale_fill_manual(values = .typeColours(
+                    colnames(comp), d$pal)) +
                 ggplot2::labs(x = NULL, y = "Mean neighbour proportion",
                                 fill = NULL,
                     title = "Average neighbourhood per niche") +

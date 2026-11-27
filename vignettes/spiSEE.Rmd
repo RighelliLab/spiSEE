@@ -307,6 +307,18 @@ The niche panel opens on these stored results without recomputing, with
 the same `k`, number of niches and `lambda`; *Compute* on a selected
 region reuses the stored `resolution`.
 
+# Colours
+
+Each category of a column (for example each cell type) keeps the same
+colour in every panel and for every region: colours are assigned once, on
+the whole dataset. To choose some of them, give `colours` at launch; the
+other categories keep the default colours.
+
+```{r colours, eval = FALSE}
+app <- spiSEE(spe, colours = list(
+    cell_type = c(Tumor = "#B2182B", Fibroblast = "darkgreen")))
+```
+
 # Custom layouts
 
 Any list of panels can be passed as `initial =`, including standard iSEE

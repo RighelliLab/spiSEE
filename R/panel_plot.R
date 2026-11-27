@@ -2,13 +2,24 @@
 # metric or a gene.
 
 # Colours of the categories of a factor column, fixed on the whole dataset
-# (NULL for other columns).
+# (NULL for other columns), with the colours given in spiSEE(colours = )
+# on top.
 .categoryPalette <- function(se, colorby) {
     if (!colorby %in% colnames(colData(se))) return(NULL)
     v <- colData(se)[[colorby]]
     if (!is.factor(v)) return(NULL)
     lv <- levels(v)
-    stats::setNames(.discretePalette(length(lv)), lv)
+    .applyUserColours(stats::setNames(.discretePalette(length(lv)), lv), se,
+                        colorby)
+}
+
+# The colours given in spiSEE(colours = ) for `column`, over `pal`.
+.applyUserColours <- function(pal, se, column) {
+    user <- S4Vectors::metadata(se)$spiSEE_colours[[column]]
+    if (is.null(pal) || !length(user)) return(pal)
+    hit <- intersect(names(user), names(pal))
+    pal[hit] <- user[hit]
+    pal
 }
 
 # SpaceTrooper::plotPolygons() runs data.frame(colData(se)), which splits the
@@ -156,7 +167,8 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     if (pal_col %in% colnames(colData(se))) {
         map <- unique(data.frame(l = as.character(colData(se)[[colorby]]),
             c = as.character(colData(se)[[pal_col]])))
-        args$palette <- stats::setNames(map$c, map$l)
+        args$palette <- .applyUserColours(stats::setNames(map$c, map$l), se,
+                                            label)
     } else if (!is.null(full_pal)) args$palette <- full_pal
     if (length(x@Highlight) && is.factor(colData(se)[[colorby]])) {
         hv <- .applyHighlight(colData(se)[[colorby]], x@Highlight)
@@ -181,9 +193,19 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         p <- .polygonPlot(se, colorby, args$palette) +
             ggplot2::labs(fill = label)
     } else {
+        # plotCentroids() takes the name of a colour column as 'palette', not
+        # colours: the category colours are applied here instead.
+        pal <- args$palette
+        args$palette <- NULL
         p <- do.call(SpaceTrooper::plotCentroids,
             c(args, size = x@PointSize,
                 .scaleBarArgs(SpaceTrooper::plotCentroids, se)))
+        if (!is.null(pal) && is.factor(colData(se)[[colorby]])) {
+            p$scales$scales <- Filter(function(s)
+                !"colour" %in% s$aesthetics, p$scales$scales)
+            p <- p + ggplot2::scale_colour_manual(values = pal,
+                na.value = "grey85", drop = TRUE)
+        }
         if (!identical(label, colorby)) p <- p + ggplot2::labs(colour = label,
             fill = label)
     }
