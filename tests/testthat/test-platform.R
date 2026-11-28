@@ -48,3 +48,13 @@ test_that(".allRegionIDs returns sorted FOVs or cell ids", {
     x <- .makeTestXeniumSPE()
     expect_identical(.allRegionIDs(x), colnames(x))
 })
+
+test_that("QC metrics without a finite value are not offered", {
+    spe <- .makeTestVisiumHDSPE()
+    SummarizedExperiment::colData(spe)$um2 <- NA_real_
+    expect_false("um2" %in% .qcMetrics(spe))
+    p <- .defaultPanels(spe, "qc")
+    metrics <- unlist(lapply(p, function(x)
+        if (methods::is(x, "SpatialQCPanel")) x@Metric))
+    expect_false("um2" %in% metrics)
+})

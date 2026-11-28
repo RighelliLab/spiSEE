@@ -82,9 +82,12 @@ getPlatform <- function(spe) {
 
 # Numeric colData columns usable as QC metrics: platform ones first, then any
 # other numeric column (so unknown platforms still get something sensible).
+# Columns without a single finite value (e.g. an area that was never filled
+# in) are left out: they would only give empty plots.
 .qcMetrics <- function(se) {
     cd <- colData(se)
-    num <- colnames(cd)[vapply(cd, function(v) is.numeric(v) && !is.factor(v),
+    num <- colnames(cd)[vapply(cd, function(v) is.numeric(v) &&
+                                    !is.factor(v) && any(is.finite(v)),
                                 logical(1))]
     num <- setdiff(num, c("niche_entropy"))
     known <- intersect(.platformInfo(se)$qc_metrics, num)
