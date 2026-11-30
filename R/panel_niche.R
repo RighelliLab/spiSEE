@@ -264,6 +264,9 @@ setMethod(".defineInterface", "SpatialNichePanel",
         if (inherits(d, "error")) return(.notAvailablePlot(conditionMessage(d)))
         cache[[kind]] <- d
     }
+    small <- .smallSampleNote(ncol(d$se), if (!wants_domains &&
+        d$lab %in% colnames(colData(d$se))) table(colData(d$se)[[d$lab]]))
+    if (!is.null(small)) note <- paste(c(note, small), collapse = "\n")
     .nichePlot(x, d, note)
 }
 

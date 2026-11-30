@@ -546,3 +546,21 @@ test_that("L-functions: chosen types, L(r) - r in micrometres, envelope", {
         inherits(l$geom, "GeomRibbon"), logical(1))))
     expect_error(SpatialStatsPanel(LTypes = c("a", "b", "c")), "LTypes")
 })
+
+test_that("small samples get a warning caption, not a block", {
+    expect_null(.smallSampleNote(500, c(a = 300, b = 200)))
+    expect_match(.smallSampleNote(70), "Small sample: 70 cells")
+    expect_match(.smallSampleNote(500, c(a = 495, b = 5)),
+                    "Fewer than 10 cells: b")
+    spe <- .makeTestSPE(n_cells = 70)
+    p <- .computeSpatialStat(spe, "joincount_plot",
+                                group_col = "SingleR_label", k = 6L)
+    expect_match(p$labels$caption, "Small sample: 70 cells")
+    h <- .computeSpatialStat(spe, "joincount_heatmap_plot",
+                                group_col = "SingleR_label", k = 6L)
+    expect_s3_class(h, "pheatmap")
+    big <- .makeTestSPE(n_cells = 400)
+    p2 <- .computeSpatialStat(big, "joincount_plot",
+                                group_col = "SingleR_label", k = 6L)
+    expect_null(p2$labels$caption)
+})

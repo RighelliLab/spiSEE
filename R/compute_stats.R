@@ -87,10 +87,15 @@ NULL
         return(.notAvailablePlot(
             "No cell-type column chosen / available for this statistic"))
     }
+    # Few cells or rare types: a caption says so.
+    small <- if (plot_type %in% c("lest_plot", "lcross_plot"))
+        .smallSampleNote(ncol(se))
+    else if (plot_type %in% c("joincount_plot", "joincount_heatmap_plot"))
+        .smallSampleNote(ncol(se), table(colData(se)[[group_col]]))
     # L-functions work on point patterns; no neighbour graph involved.
     if (plot_type %in% c("lest_plot", "lcross_plot"))
-        return(.lFunctionPlot(se, plot_type, group_col, l_types,
-                                l_envelope))
+        return(.addCaption(.lFunctionPlot(se, plot_type, group_col, l_types,
+                                            l_envelope), small))
 
     sfe <- .toSFEWithKNNNeighbors(se, k)
     genes <- intersect(genes, rownames(sfe))
@@ -106,8 +111,9 @@ NULL
         localmoran_plot = .localMoranPlot(sfe, genes),
         moran_plot = .moranScatterPlot(sfe, genes[1]),
         locclust_plot = .localClusterPlot(sfe, genes[1], alpha, k),
-        joincount_plot = .joincountBarPlot(sfe, group_col, k),
-        joincount_heatmap_plot = .joincountHeatmap(sfe, group_col, k),
+        joincount_plot = .addCaption(.joincountBarPlot(sfe, group_col, k),
+                                        small),
+        joincount_heatmap_plot = .joincountHeatmap(sfe, group_col, k, small),
         .notAvailablePlot(paste("Unknown plot type:", plot_type)))
 }
 
@@ -262,7 +268,7 @@ NULL
         ggplot2::theme_minimal()
 }
 
-.joincountHeatmap <- function(sfe, group_col, k) {
+.joincountHeatmap <- function(sfe, group_col, k, note = NULL) {
     df <- .joincountDF(sfe, group_col)
     lv <- levels(droplevels(factor(colData(sfe)[[group_col]])))
     z <- matrix(NA_real_, length(lv), length(lv), dimnames = list(lv, lv))
@@ -285,7 +291,8 @@ NULL
         display_numbers = nrow(z) <= 15, number_format = "%.1f",
         na_col = "grey90", angle_col = 90,
         fontsize_col = .heatmapFont(ncol(z)), fontsize_row = .heatmapFont(nrow(z)),
-        main = sprintf("Co-occurrence (join-count z, k = %d)", k),
+        main = paste(c(sprintf("Co-occurrence (join-count z, k = %d)", k),
+            if (!is.null(note)) strwrap(note, 50)), collapse = "\n"),
         silent = TRUE)
 }
 

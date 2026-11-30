@@ -390,3 +390,17 @@
     v <- stats::na.omit(as.character(colData(se)[[col]]))
     names(sort(table(v), decreasing = TRUE))
 }
+
+# A warning for results on few cells (fewer than `min_cells` cells, or a
+# plotted cell type with fewer than `min_type`): NULL when the sample is
+# large enough. Shown as a caption; nothing is blocked.
+.smallSampleNote <- function(n, counts = NULL, min_cells = 200L,
+                                min_type = 10L) {
+    few <- names(counts)[counts > 0 & counts < min_type]
+    msg <- c(if (n < min_cells) sprintf(
+                "Small sample: %d cells (fewer than %d).", n, min_cells),
+            if (length(few)) sprintf("Fewer than %d cells: %s.", min_type,
+                paste(utils::head(few, 4), collapse = ", ")))
+    if (!length(msg)) return(NULL)
+    paste(paste(msg, collapse = " "), "Read with care.")
+}
