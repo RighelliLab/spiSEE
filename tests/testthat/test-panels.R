@@ -197,15 +197,35 @@ test_that("panel outputs turn on Shiny's busy indicators", {
     }
 })
 
-test_that("scale bar is turned off only when the technology is unknown", {
+test_that("SpaceTrooper's scale bar is off; spiSEE draws one", {
     f_new <- function(spe, scaleBar = TRUE) NULL      # SpaceTrooper >= 1.3
     f_old <- function(spe) NULL                       # SpaceTrooper 1.0
+    expect_identical(.noScaleBar(f_new), list(scaleBar = FALSE))
+    expect_identical(.noScaleBar(f_old), list())
+})
+
+test_that("spatial axes start at 0, in micrometres when known", {
     spe <- .makeTestSPE()
-    S4Vectors::metadata(spe)$technology <- NULL
-    expect_identical(.scaleBarArgs(f_new, spe), list(scaleBar = FALSE))
-    expect_identical(.scaleBarArgs(f_old, spe), list())
-    S4Vectors::metadata(spe)$technology <- "10X_Xenium"
-    expect_identical(.scaleBarArgs(f_new, spe), list())
+    xy <- SpatialExperiment::spatialCoords(spe)
+    spe$CenterX_global_um <- xy[, 1] * 0.12
+    spe$CenterY_global_um <- xy[, 2] * 0.12
+    u <- .spatialUnits(spe)
+    expect_equal(u$f, 0.12)
+    expect_identical(u$unit, "\u00b5m")
+    expect_identical(.spatialUnits(.makeTestVisiumHDSPE())$unit, "px")
+    expect_identical(.spatialUnits(.makeTestXeniumSPE())$unit, "\u00b5m")
+    p <- .generateOutput(SpatialPlotPanel(ColorBy = "SingleR_label",
+                                            UsePolygons = FALSE), spe)
+    b <- ggplot2::ggplot_build(p)
+    xl <- as.character(stats::na.omit(b$layout$panel_params[[1]]$x$get_labels()))
+    expect_identical(xl[1], "0")
+    expect_lte(length(xl), 6L)
+    expect_match(p$scales$get_scales("x")$name, "\u00b5m")
+    # one scale bar label, with its unit
+    txt <- unlist(lapply(p$layers, function(l)
+        if (inherits(l$geom, "GeomLabel")) l$aes_params$label))
+    expect_length(txt, 1L)
+    expect_match(txt, "\u00b5m$")
 })
 
 test_that("an empty SVG table says why", {

@@ -145,6 +145,7 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     # the levels, and the colours, of the whole section.
     se <- .forceCategorical(se, colorby)
     full_pal <- .categoryPalette(se, colorby)
+    full <- se
     se <- .subsetBySelection(se, x@Selection)
     if (ncol(se) == 0) return(.notAvailablePlot("No cells in this selection"))
     if (identical(colorby, "fov") && "fov" %in% colnames(colData(se)))
@@ -198,9 +199,10 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         # colours: the category colours are applied here instead.
         pal <- args$palette
         args$palette <- NULL
+        # spiSEE draws its own scale bar (.spatialFrame)
         p <- do.call(SpaceTrooper::plotCentroids,
-            c(args, size = x@PointSize,
-                .scaleBarArgs(SpaceTrooper::plotCentroids, se)))
+            c(args, size = x@PointSize, .noScaleBar(
+                SpaceTrooper::plotCentroids)))
         if (!is.null(pal) && is.factor(colData(se)[[colorby]])) {
             p$scales$scales <- Filter(function(s)
                 !"colour" %in% s$aesthetics, p$scales$scales)
@@ -211,6 +213,7 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
             fill = label)
         p <- .rasterisePoints(p, ncol(se))
     }
+    p <- .spatialFrame(p, se, full)
     .addCaption(.compactLegend(p, colData(se)[[colorby]]), note)
 })
 
@@ -350,9 +353,7 @@ setMethod(".generateOutput", "FOVZoomPanel", function(x, se, ...) {
         return(.notAvailablePlot(
             "FOV zoom draws cell polygons; this dataset has none."))
     cb <- if (nzchar(x@ColorBy)) x@ColorBy else .qcMetrics(se)[1]
-    do.call(SpaceTrooper::plotZoomFovsMap,
-        c(list(se, fovs = fovs, colourBy = cb),
-            .scaleBarArgs(SpaceTrooper::plotZoomFovsMap, se, "scaleBars")))
+    .fovZoomPlot(se, fovs, cb)
 })
 
 #' @rdname FOVZoomPanel

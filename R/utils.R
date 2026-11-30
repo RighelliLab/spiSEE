@@ -9,15 +9,11 @@
         output_tag)
 }
 
-# Arguments that turn SpaceTrooper's scale bar off when the dataset has no
-# metadata(se)$technology. SpaceTrooper >= 1.3 draws the bar by default and
-# takes its unit from that field (CosMx coordinates are pixels, the others
-# micrometres); without it the call fails, and we do not guess the unit.
-# Older SpaceTrooper versions have no such argument: nothing is added.
-.scaleBarArgs <- function(fun, se, arg = "scaleBar") {
-    if (arg %in% names(formals(fun)) &&
-        is.null(S4Vectors::metadata(se)$technology))
-        stats::setNames(list(FALSE), arg)
+# Turns off SpaceTrooper's scale bar (SpaceTrooper >= 1.3 draws one by
+# default; older versions have no such argument): spiSEE draws its own, with
+# a single label (.scaleBar).
+.noScaleBar <- function(fun, arg = "scaleBar") {
+    if (arg %in% names(formals(fun))) stats::setNames(list(FALSE), arg)
     else list()
 }
 
@@ -292,4 +288,96 @@
 # then smaller, never below 6 pt.
 .heatmapFont <- function(n) {
     max(6, min(10, 120 / max(n, 1)))
+}
+
+# Units of the spatial coordinates: `f` converts them to micrometres. CosMx
+# stores pixels next to *_global_um columns, from which f is measured;
+# Xenium coordinates are micrometres; other data stay in their own unit.
+.spatialUnits <- function(se) {
+    cd <- colData(se)
+    xy <- SpatialExperiment::spatialCoords(se)
+    um <- c("CenterX_global_um", "CenterY_global_um")
+    if (all(um %in% colnames(cd)) && nrow(xy) > 1) {
+        f <- diff(range(cd[[um[1]]], na.rm = TRUE)) /
+            diff(range(xy[, 1], na.rm = TRUE))
+        if (is.finite(f) && f > 0) return(list(f = f, unit = "\u00b5m"))
+    }
+    if (identical(getPlatform(se), "xenium"))
+        return(list(f = 1, unit = "\u00b5m"))
+    list(f = 1, unit = "px")
+}
+
+# Axes that start at 0 at the section's lower-left corner (`origin`, the
+# minimum coordinates of the whole dataset, so a region keeps its
+# coordinates), in micrometres when known, with about 4 breaks.
+.spatialAxes <- function(p, origin, units) {
+    if (!inherits(p, "ggplot")) return(p)
+    axis <- function(o) list(
+        breaks = function(lim) pretty((lim - o) * units$f, n = 4) /
+            units$f + o,
+        labels = function(b) {
+            out <- format(round((b - o) * units$f, 6), scientific = FALSE,
+                            trim = TRUE)
+            out[is.na(b)] <- NA_character_
+            out
+        })
+    p$scales$scales <- Filter(function(s)
+        !any(c("x", "y") %in% s$aesthetics), p$scales$scales)
+    ax <- axis(origin[1])
+    ay <- axis(origin[2])
+    p + ggplot2::scale_x_continuous(name = sprintf("x (%s)", units$unit),
+                                    breaks = ax$breaks, labels = ax$labels) +
+        ggplot2::scale_y_continuous(name = sprintf("y (%s)", units$unit),
+                                    breaks = ay$breaks, labels = ay$labels)
+}
+
+# One scale bar at the lower right, about a fifth of the width, with one
+# label ("100 µm"). Only when the unit is known.
+.scaleBar <- function(p, xy, units) {
+    if (!inherits(p, "ggplot") || units$unit == "px" || nrow(xy) < 2)
+        return(p)
+    xr <- range(xy[, 1], na.rm = TRUE)
+    yr <- range(xy[, 2], na.rm = TRUE)
+    target <- diff(xr) * units$f / 5
+    len <- utils::tail(Filter(function(v) v <= target,
+        c(1, 2, 5) * rep(10^(0:5), each = 3)), 1)
+    if (!length(len)) return(p)
+    x1 <- xr[2] - diff(xr) * 0.03
+    x0 <- x1 - len / units$f
+    y0 <- yr[1] + diff(yr) * 0.03
+    lab <- if (len >= 1000) paste(len / 1000, "mm")
+        else paste(len, units$unit)
+    p + ggplot2::annotate("segment", x = x0, xend = x1, y = y0, yend = y0,
+                            linewidth = 1.2, colour = "black") +
+        ggplot2::annotate("label", x = (x0 + x1) / 2, y = y0,
+                            label = lab, vjust = -0.4, size = 3.5,
+                            fill = "white", label.size = 0,
+                            label.padding = ggplot2::unit(1, "pt"))
+}
+
+# Axes and scale bar of a spatial plot of `se`; `full` is the whole dataset.
+.spatialFrame <- function(p, se, full) {
+    units <- .spatialUnits(full)
+    origin <- apply(SpatialExperiment::spatialCoords(full), 2, min,
+                    na.rm = TRUE)
+    p <- .spatialAxes(p, origin, units)
+    .scaleBar(p, SpatialExperiment::spatialCoords(se), units)
+}
+
+# The cells of the chosen FOVs as polygons, coloured by `colorby`, with
+# axes in micrometres from the section's corner and a scale bar.
+.fovZoomPlot <- function(se, fovs, colorby) {
+    full <- se
+    sub <- se[, as.character(colData(se)[["fov"]]) %in% as.character(fovs)]
+    if (!ncol(sub)) return(.notAvailablePlot("No cells in these FOVs"))
+    sub <- .forceCategorical(sub, colorby)
+    if (!colorby %in% colnames(colData(sub)) && colorby %in% rownames(sub))
+        colData(sub)[[colorby]] <-
+            as.numeric(SingleCellExperiment::logcounts(sub)[colorby, ])
+    pal <- if (is.factor(colData(sub)[[colorby]]))
+        .categoryPalette(.forceCategorical(full, colorby), colorby)
+    p <- .polygonPlot(sub, colorby, pal) +
+        ggplot2::labs(title = sprintf("FOV%s %s", if (length(fovs) > 1) "s"
+            else "", paste(utils::head(sort(fovs), 12), collapse = ", ")))
+    .compactLegend(.spatialFrame(p, sub, full), colData(sub)[[colorby]])
 }
