@@ -281,3 +281,15 @@
     if (!is.na(x@LabelCol) && x@LabelCol %in% labs) x@LabelCol
     else .defaultLabelCol(se)
 }
+
+# Axis labels wrapped at 20 characters, for plots in narrow panels.
+.wrapLabels <- function(x) {
+    vapply(as.character(x), function(v) paste(strwrap(v, width = 20),
+        collapse = "\n"), character(1), USE.NAMES = FALSE)
+}
+
+# Heatmap label size from the number of rows or columns: 10 pt up to 12,
+# then smaller, never below 6 pt.
+.heatmapFont <- function(n) {
+    max(6, min(10, 120 / max(n, 1)))
+}

@@ -50,7 +50,8 @@ utils::globalVariables(c("x", "y", "value", "niche", "prop", "celltype"))
                 values = stats::setNames(.discretePalette(length(lv)), lv),
                 na.value = "grey85"), values))
         }
-        return(p + ggplot2::scale_fill_viridis_c(na.value = "grey85"))
+        return(.compactLegend(p + ggplot2::scale_fill_viridis_c(
+            na.value = "grey85"), values))
     }
     xy <- as.data.frame(SpatialExperiment::spatialCoords(se))
     colnames(xy) <- c("x", "y")
@@ -69,7 +70,8 @@ utils::globalVariables(c("x", "y", "value", "niche", "prop", "celltype"))
                 override.aes = list(size = 3, shape = 16)))
         .compactLegend(p, values)
     } else {
-        p + ggplot2::scale_colour_viridis_c(na.value = "grey85")
+        .compactLegend(p + ggplot2::scale_colour_viridis_c(
+            na.value = "grey85"), values)
     }
 }
 
@@ -81,7 +83,9 @@ utils::globalVariables(c("x", "y", "value", "niche", "prop", "celltype"))
                         cluster_cols = ncol(enr) > 2,
         color = grDevices::colorRampPalette(c("#4ECDC4", "white",
                                                 "#F7A11A"))(101),
-        breaks = seq(-zl, zl, length.out = 102), main = title, silent = TRUE)
+        breaks = seq(-zl, zl, length.out = 102), main = title, silent = TRUE,
+        angle_col = 90, fontsize_col = .heatmapFont(ncol(enr)),
+        fontsize_row = .heatmapFont(nrow(enr)))
 }
 
 setMethod("initialize", "SpatialNichePanel", function(.Object, ...) {
@@ -292,7 +296,7 @@ setMethod(".generateOutput", "SpatialNichePanel",
                                     "Neighbourhood entropy (bits)",
                                     discrete = FALSE, use_polygons = up),
         niche_heatmap = .enrichmentHeatmap(cd$niche, cd[[d$lab]],
-        ht("Cell types per niche (log2 obs/exp)")),
+        ht("Cell types per niche (log2 o/e)")),
         niche_bar     = {
             comp <- SingleCellExperiment::reducedDim(s, "NicheComposition")
             ok <- !is.na(cd$niche)
@@ -320,7 +324,7 @@ setMethod(".generateOutput", "SpatialNichePanel",
                                     use_polygons = up),
         domain_vs_cluster = .enrichmentHeatmap(cd$spatial_domain,
                                                 cd$expr_cluster,
-            ht("Domains vs expression clusters (log2 obs/exp)")),
+            ht("Domains vs clusters (log2 o/e)")),
         .notAvailablePlot(paste("Unknown plot type:", x@PlotType)))
     .addCaption(p, note)
 }

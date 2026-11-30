@@ -69,7 +69,8 @@
     if (!is.null(vline))
         p <- p + ggplot2::geom_vline(xintercept = vline, linewidth = 0.3,
                                     colour = "grey40")
-    p + ggplot2::geom_point(data = long, ggplot2::aes(x = .data$value,
+    p + ggplot2::scale_y_discrete(labels = .wrapLabels) +
+        ggplot2::geom_point(data = long, ggplot2::aes(x = .data$value,
             y = .data$label, colour = .data$region), size = 3, na.rm = TRUE) +
         ggplot2::scale_colour_manual(values = stats::setNames(.COMPARE_COLS,
             c(labA, labB)), name = NULL, drop = FALSE) +
@@ -312,7 +313,7 @@
             caption = paste(strwrap(paste(sprintf(paste("%d genes detected",
                 "in >= 5%% of the cells of either side; coloured: |log2 FC|",
                 ">= %g and a difference of >= %g%% of cells."), nrow(tb),
-                min_lfc, min_diff), .MARKER_CAVEAT), width = 95),
+                min_lfc, min_diff), .MARKER_CAVEAT), width = 70),
                 collapse = "\n")) +
         ggplot2::theme_minimal(base_size = 15) +
         ggplot2::theme(legend.position = "top",

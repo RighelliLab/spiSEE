@@ -214,21 +214,21 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     .addCaption(.compactLegend(p, colData(se)[[colorby]]), note)
 })
 
-# A side legend squeezes the tissue to a thumbnail when there are many
-# categories (> 15) or long names (> 25 characters, e.g. niche names):
-# move it under the plot, with small keys. Text below 8 pt is dropped by
-# the ragg device that Shiny uses at screen resolution.
-.compactLegend <- function(p, value, max_side = 15L, max_chars = 25L) {
+# A side legend squeezes the tissue to a thumbnail in a 4-column panel:
+# the legend goes under the plot, with small keys, in up to 3 columns.
+# Text below 8 pt is dropped by the ragg device that Shiny uses at screen
+# resolution.
+.compactLegend <- function(p, value) {
+    if (!inherits(p, "ggplot")) return(p)
+    p <- p + ggplot2::theme(legend.position = "bottom",
+                            legend.text = ggplot2::element_text(size = 8),
+                            legend.key.size = ggplot2::unit(3, "mm"))
     lv <- unique(as.character(stats::na.omit(value)))
-    if (is.numeric(value) || !length(lv)) return(p)
-    many <- length(lv) > max_side
-    long <- max(nchar(lv)) > max_chars
-    if (!many && !long) return(p)
-    ncol <- if (many && max(nchar(lv)) <= 45) 2 else 1
-    p + ggplot2::theme(legend.position = "bottom",
-                        legend.text = ggplot2::element_text(size = 8),
-                        legend.title = ggplot2::element_blank(),
-                        legend.key.size = ggplot2::unit(3, "mm")) +
+    if (is.numeric(value) || !length(lv))
+        return(p + ggplot2::theme(legend.key.width = ggplot2::unit(12, "mm")))
+    w <- max(nchar(lv))
+    ncol <- if (w <= 18) 3 else if (w <= 40) 2 else 1
+    p + ggplot2::theme(legend.title = ggplot2::element_blank()) +
         ggplot2::guides(colour = ggplot2::guide_legend(ncol = ncol,
                             override.aes = list(size = 2, shape = 16)),
                         fill = ggplot2::guide_legend(ncol = ncol))

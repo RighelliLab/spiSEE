@@ -128,7 +128,8 @@ NULL
         rSeq = .lRadii(SpatialExperiment::spatialCoords(se)),
         by = "sample_id", ncores = 1)
     spatialFDA::plotMetricPerFov(res, theo = TRUE, correction = "iso",
-        x = "r", imageId = "sample_id")
+        x = "r", imageId = "sample_id") +
+        ggplot2::theme(legend.position = "bottom")
 }
 
 .lRadii <- function(xy) {
@@ -147,6 +148,9 @@ NULL
     p <- Voyager::plotLocalResult(sfe, name = "localmoran", features = genes,
         ncol = 2, colGeometryName = .mapGeometry(sfe), divergent = TRUE,
         diverge_center = 0)
+    # several genes: a patchwork, whose parts each need the theme
+    bottom <- ggplot2::theme(legend.position = "bottom")
+    p <- if (inherits(p, "patchwork")) p & bottom else p + bottom
     .addCaption(.rasterisePoints(p, ncol(sfe)), .polygonNote(sfe))
 }
 
@@ -181,6 +185,7 @@ NULL
         ggplot2::scale_fill_manual(values = cols, na.value = "grey85") +
         ggplot2::guides(colour = ggplot2::guide_legend(
             override.aes = list(size = 3))) +
+        ggplot2::theme(legend.position = "bottom") +
         ggplot2::labs(caption = sprintf(
             "Significant: adjusted p < %g (local Moran's I, k = %d)",
             alpha, k))
@@ -224,8 +229,9 @@ NULL
         color = pal(101), breaks = seq(-zl, zl, length.out = 102),
         # Values are unreadable beyond ~15 types; the colours remain.
         display_numbers = nrow(z) <= 15, number_format = "%.1f",
-        na_col = "grey90",
-        main = sprintf("Cell-type co-occurrence (join-count z, k = %d)", k),
+        na_col = "grey90", angle_col = 90,
+        fontsize_col = .heatmapFont(ncol(z)), fontsize_row = .heatmapFont(nrow(z)),
+        main = sprintf("Co-occurrence (join-count z, k = %d)", k),
         silent = TRUE)
 }
 

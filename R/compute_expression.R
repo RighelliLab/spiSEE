@@ -46,12 +46,13 @@
         ggplot2::scale_size_area(max_size = 9, limits = c(0, 100),
                                     name = "% of cells\nexpressing") +
         ggplot2::scale_colour_viridis_c(name = "Mean\nlog-expression") +
-        ggplot2::labs(x = NULL, y = NULL,
-            title = "Expression of the chosen genes by region") +
+        ggplot2::scale_y_discrete(labels = .wrapLabels) +
+        ggplot2::labs(x = NULL, y = NULL, title = "Expression by region") +
         ggplot2::theme_minimal(base_size = 16) +
         ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45,
                             hjust = 1, face = "italic", size = 15),
                         axis.text.y = ggplot2::element_text(size = 14),
+                        legend.position = "bottom", legend.box = "vertical",
                         panel.grid.minor = ggplot2::element_blank())
 }
 
@@ -75,15 +76,16 @@
         ggplot2::facet_wrap(ggplot2::vars(.data$gene), scales = "free_y") +
         ggplot2::scale_fill_manual(values = stats::setNames(
             .regionColours(length(labels)), unname(labels)), guide = "none") +
+        ggplot2::scale_x_discrete(labels = .wrapLabels) +
         ggplot2::labs(x = NULL, y = "log-expression",
-            title = "Expression of the chosen genes by region",
+            title = "Expression by region",
             caption = "Point: median of the cells of the region.") +
         ggplot2::theme_minimal(base_size = 16) +
         ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45,
                             hjust = 1, size = 13),
                         strip.text = ggplot2::element_text(face = "italic",
                                                             size = 15),
-                        plot.margin = ggplot2::margin(5, 5, 5, 40),
+                        plot.margin = ggplot2::margin(5, 5, 5, 10),
                         panel.grid.minor = ggplot2::element_blank())
 }
 
