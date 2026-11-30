@@ -126,11 +126,14 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
                 SpatialQCPanel(Metric = area[1], Selection = selection)))
         # SpaceTrooper's quality score: QScore (devel) or QC_score (older).
         score <- intersect(c("QScore", "QC_score"), qc)
-        if (tiles) panels <- append(panels, list(FOVZoomPanel(
-            ColorBy = if (length(score)) score[1] else "",
-            Selection = selection)))
-        if (tiles)
-            panels <- append(panels, list(FOVStatsPanel(Selection = selection)))
+        # Rows of 12 columns: the per-FOV summary beside the second
+        # histogram, then the zoom across the full width (at width 4 it
+        # is a small inset with overlapping ticks).
+        if (tiles) panels <- append(panels, list(
+            FOVStatsPanel(Selection = selection,
+                            PanelWidth = if (length(area)) 8L else 12L),
+            FOVZoomPanel(ColorBy = if (length(score)) score[1] else "",
+                            Selection = selection, PanelWidth = 12L)))
         return(panels)
     }
     gene <- .geneChoices(spe)[1]
@@ -138,15 +141,19 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
         SpatialPlotPanel(ColorBy = if (!is.na(lab)) lab else "",
                         Selection = selection),
         SpatialPlotPanel(ColorBy = gene, Selection = selection),
+        # Rows of 12 columns: the panels with wide plots get 8.
         SpatialStatsPanel(Genes = gene, LabelCol = lab, Selection = selection),
+        SpatialNichePanel(LabelCol = lab, Selection = selection,
+                            PanelWidth = 8L),
         SVGPanel(LinkedPanel = "SpatialPlotPanel2", Selection = selection),
-        SpatialNichePanel(LabelCol = lab, Selection = selection),
-        RegionComparePanel(RegionA = if (length(regions)) names(regions)[1]
-                                    else .REGION_CURRENT,
-                            LabelCol = lab, Selection = selection),
         RegionExpressionPanel(Regions = c(if (length(regions)) names(regions)
                                         else .REGION_CURRENT, .REGION_WHOLE),
-            Genes = utils::head(.geneChoices(spe), 3), Selection = selection))
+            Genes = utils::head(.geneChoices(spe), 3), Selection = selection,
+            PanelWidth = 8L),
+        RegionComparePanel(RegionA = if (length(regions)) names(regions)[1]
+                                    else .REGION_CURRENT,
+                            LabelCol = lab, Selection = selection,
+                            PanelWidth = 8L))
 }
 
 # Most expressed first, so the default gene of a panel shows something.
