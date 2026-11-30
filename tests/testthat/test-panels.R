@@ -457,3 +457,28 @@ test_that("local statistics maps draw the cell polygons when present", {
         expect_identical(geom_type(poly), "POLYGON", info = pt)
     }
 })
+
+test_that("polygons are capped by the size of the plotted selection", {
+    spe <- .addSquarePolygons(.makeTestVisiumHDSPE(n_cells = 60))
+    expect_true(.drawPolygons(spe))
+    expect_null(.polygonNote(spe))
+    withr::local_options(spiSEE.polygon_max = 50L)
+    expect_false(.drawPolygons(spe))
+    expect_match(.polygonNote(spe), "Polygons off above 50 cells")
+    expect_null(.polygonNote(spe, wanted = FALSE))
+    # the spatial plot draws centroids and says why
+    p <- .generateOutput(SpatialPlotPanel(ColorBy = "Level1",
+                                            UsePolygons = TRUE), spe)
+    expect_false(any(vapply(p$layers, function(l)
+        inherits(l$geom, "GeomSf"), logical(1))))
+    expect_match(p$labels$caption, "Polygons off")
+    # a selection under the cap gets its polygons back
+    small <- SpatialPlotPanel(ColorBy = "Level1", UsePolygons = TRUE,
+                                Selection = paste(colnames(spe)[1:20],
+                                                    collapse = ","))
+    p2 <- .generateOutput(small, spe)
+    expect_null(p2$labels$caption)
+    # niche maps follow the same rule
+    tp <- .tissuePlot(spe, spe$Level1, "t", use_polygons = TRUE)
+    expect_match(tp$labels$caption, "Polygons off")
+})

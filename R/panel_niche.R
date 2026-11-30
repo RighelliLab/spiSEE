@@ -19,8 +19,18 @@ utils::globalVariables(c("x", "y", "value", "niche", "prop", "celltype"))
     "Domains vs expression clusters"         = "domain_vs_cluster"
 )
 
+# Polygons only up to .POLYGON_AUTO_MAX cells (a caption says so above);
+# large point layers rasterised.
 .tissuePlot <- function(se, values, title, discrete = TRUE,
                         use_polygons = FALSE) {
+    note <- .polygonNote(se, use_polygons)
+    if (!is.null(note)) use_polygons <- FALSE
+    p <- .tissuePlotDraw(se, values, title, discrete, use_polygons)
+    if (!use_polygons) p <- .rasterisePoints(p, ncol(se))
+    .addCaption(p, note)
+}
+
+.tissuePlotDraw <- function(se, values, title, discrete, use_polygons) {
     has_poly <- "polygons" %in% colnames(colData(se))
     if (use_polygons && !has_poly)
         return(.notAvailablePlot(paste(
@@ -312,9 +322,7 @@ setMethod(".generateOutput", "SpatialNichePanel",
                                                 cd$expr_cluster,
             ht("Domains vs expression clusters (log2 obs/exp)")),
         .notAvailablePlot(paste("Unknown plot type:", x@PlotType)))
-    if (!is.null(note) && inherits(p, "ggplot"))
-        p <- p + ggplot2::labs(caption = note)
-    p
+    .addCaption(p, note)
 }
 
 #' @rdname SpatialNichePanel

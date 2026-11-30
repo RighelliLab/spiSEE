@@ -183,13 +183,14 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     # as the CosMx panels always did
     if (.selectionUnit(se) == "fov") args["sampleId"] <- list(NULL)
 
-    if (isTRUE(x@UsePolygons)) {
-        # Without a "polygons" column there is nothing to draw: say so rather
-        # than hang the panel silently.
-        if (!"polygons" %in% colnames(colData(se)))
-            return(.notAvailablePlot(paste(
-                "No cell polygons loaded for this dataset:",
-                "untick 'Draw cell polygons'")))
+    # Without a "polygons" column there is nothing to draw: say so rather
+    # than hang the panel silently.
+    if (isTRUE(x@UsePolygons) && !"polygons" %in% colnames(colData(se)))
+        return(.notAvailablePlot(paste(
+            "No cell polygons loaded for this dataset:",
+            "untick 'Draw cell polygons'")))
+    note <- .polygonNote(se, x@UsePolygons)
+    if (.drawPolygons(se, x@UsePolygons)) {
         p <- .polygonPlot(se, colorby, args$palette) +
             ggplot2::labs(fill = label)
     } else {
@@ -208,8 +209,9 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         }
         if (!identical(label, colorby)) p <- p + ggplot2::labs(colour = label,
             fill = label)
+        p <- .rasterisePoints(p, ncol(se))
     }
-    .compactLegend(p, colData(se)[[colorby]])
+    .addCaption(.compactLegend(p, colData(se)[[colorby]]), note)
 })
 
 # A side legend squeezes the tissue to a thumbnail when there are many

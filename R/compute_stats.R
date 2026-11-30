@@ -21,7 +21,7 @@ NULL
 # statistics still use the k-NN graph on the centroids. Only the map
 # functions add them: the other statistics do not need them.
 .addCellPolygons <- function(sfe) {
-    if (!"polygons" %in% colnames(colData(sfe))) return(sfe)
+    if (!.drawPolygons(sfe)) return(sfe)
     geo <- sf::st_geometry(colData(sfe)[["polygons"]])
     if (length(geo) != ncol(sfe)) return(sfe)
     SpatialFeatureExperiment::colGeometry(sfe, "cellSeg") <-
@@ -144,9 +144,10 @@ NULL
 
 .localMoranPlot <- function(sfe, genes) {
     sfe <- .addCellPolygons(.runLocalMoran(sfe, genes))
-    Voyager::plotLocalResult(sfe, name = "localmoran", features = genes,
+    p <- Voyager::plotLocalResult(sfe, name = "localmoran", features = genes,
         ncol = 2, colGeometryName = .mapGeometry(sfe), divergent = TRUE,
         diverge_center = 0)
+    .addCaption(.rasterisePoints(p, ncol(sfe)), .polygonNote(sfe))
 }
 
 .moranScatterPlot <- function(sfe, gene) {
@@ -175,13 +176,15 @@ NULL
     # for points, fill for polygons.
     p$scales$scales <- Filter(function(s)
         !any(c("colour", "fill") %in% s$aesthetics), p$scales$scales)
-    p + ggplot2::scale_colour_manual(values = cols, na.value = "grey85") +
+    p <- p + ggplot2::scale_colour_manual(values = cols,
+                                            na.value = "grey85") +
         ggplot2::scale_fill_manual(values = cols, na.value = "grey85") +
         ggplot2::guides(colour = ggplot2::guide_legend(
             override.aes = list(size = 3))) +
         ggplot2::labs(caption = sprintf(
             "Significant: adjusted p < %g (local Moran's I, k = %d)",
             alpha, k))
+    .addCaption(.rasterisePoints(p, ncol(sfe)), .polygonNote(sfe))
 }
 
 .joincountBarPlot <- function(sfe, group_col, k) {

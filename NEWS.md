@@ -1,5 +1,9 @@
 # spiSEE 0.99.4
 
+* Cell polygons are drawn only when the plotted selection has at most
+  10,000 cells (option `spiSEE.polygon_max`); above that the panels draw
+  centroids and say so in a caption. Large point layers are rasterised
+  (ggrastr, if installed) so exported PDFs stay small.
 * Saved regions: a selection applied on the overview map can be saved
   under a name, shown again or deleted; regions can also be given at
   launch (`spiSEE(regions = ...)`).

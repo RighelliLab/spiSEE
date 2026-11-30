@@ -234,6 +234,48 @@
     "polygons" %in% colnames(colData(se))
 }
 
+# Polygons are drawn only up to this many cells in the plotted selection
+# (option "spiSEE.polygon_max", default 10,000): above it a redraw takes
+# minutes. Centroids are drawn instead, with a caption saying so.
+.polygonMax <- function() {
+    as.integer(getOption("spiSEE.polygon_max", 10000L))
+}
+
+# TRUE when polygons were asked for, exist, and the selection is small.
+.drawPolygons <- function(se, wanted = TRUE) {
+    isTRUE(wanted) && "polygons" %in% colnames(colData(se)) &&
+        ncol(se) <= .polygonMax()
+}
+
+# Polygons asked for but switched off by the cap: the caption to show.
+.polygonNote <- function(se, wanted = TRUE) {
+    if (!isTRUE(wanted) || !"polygons" %in% colnames(colData(se)) ||
+        ncol(se) <= .polygonMax()) return(NULL)
+    sprintf("Polygons off above %s cells; select a smaller region.",
+            format(.polygonMax(), big.mark = ","))
+}
+
+# Large point layers are drawn as one raster image (ggrastr, if installed):
+# exported PDFs stay small and quick to open.
+.RASTER_MIN <- 20000L
+.rasterisePoints <- function(p, n) {
+    if (n < .RASTER_MIN || !inherits(p, "ggplot") ||
+        !requireNamespace("ggrastr", quietly = TRUE) ||
+        !requireNamespace("ragg", quietly = TRUE)) return(p)
+    # ragg, as Shiny: ggrastr's default device (Cairo) needs X11 on macOS.
+    tryCatch(ggrastr::rasterise(p, layers = "Point", dpi = 150,
+                                dev = "ragg_png"),
+                error = function(e) p)
+}
+
+# Adds a caption to a ggplot, after any caption already there.
+.addCaption <- function(p, note) {
+    if (is.null(note) || !inherits(p, "ggplot")) return(p)
+    old <- p$labels$caption
+    p + ggplot2::labs(caption = if (is.null(old)) note else
+        paste(old, note, sep = "\n"))
+}
+
 # The panel's label column if valid, else the default one.
 .chosenLabel <- function(x, se, labs) {
     if (!is.na(x@LabelCol) && x@LabelCol %in% labs) x@LabelCol

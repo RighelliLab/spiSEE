@@ -65,6 +65,7 @@ Suggests:
     VisiumIO,
     BiocIO,
     BiocStyle,
+    ggrastr,
     knitr,
     rmarkdown,
     scuttle,
