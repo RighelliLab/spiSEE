@@ -44,7 +44,8 @@ setMethod(".defineInterface", "SpatialMapPanel", function(x, se, select_info) {
         id = paste0(enc, "_DataBoxOpen"), title = "Selection", open = TRUE,
         shiny::tags$p(
             shiny::tags$b(sprintf("Click %s", what)),
-            " or drag a rectangle to build a selection. ",
+            paste(" or draw a box or a lasso (tools at the top right of",
+                "the map) to build a selection. "),
             .colourWord("Blue", "#3A86FF"), " = pending, ",
             .colourWord("orange", "#FF6B35"), " = applied, ",
             .colourWord("red", "#E63946"), " = pending removal. ",
@@ -317,11 +318,31 @@ function(el, x, data) {
         });
         return out;
     }
-    // box select: always additive
+    // Cells inside a lasso (ray casting), tested on all cells.
+    function cellsInLasso(l) {
+        var px = l.x, py = l.y, n = px.length, out = [];
+        var x0 = Math.min.apply(null, px), x1 = Math.max.apply(null, px),
+            y0 = Math.min.apply(null, py), y1 = Math.max.apply(null, py);
+        ids.forEach(function(id, k) {
+            var x = data.px[k], y = data.py[k];
+            if (x < x0 || x > x1 || y < y0 || y > y1) return;
+            var inside = false;
+            for (var i = 0, j = n - 1; i < n; j = i++) {
+                if (((py[i] > y) !== (py[j] > y)) &&
+                    (x < (px[j] - px[i]) * (y - py[i]) / (py[j] - py[i]) +
+                        px[i])) inside = !inside;
+            }
+            if (inside) out.push(id);
+        });
+        return out;
+    }
+    // box or lasso: always additive
     el.on('plotly_selected', function(evt) {
         if (!evt) return;
         var hits = [];
         if (unit === 'cell' && evt.range) hits = cellsInBox(evt.range);
+        else if (unit === 'cell' && evt.lassoPoints)
+            hits = cellsInLasso(evt.lassoPoints);
         else if (evt.points) hits = evt.points.map(function(pt) {
             return pt.customdata;
         });
@@ -329,9 +350,10 @@ function(el, x, data) {
         hits.forEach(function(id) {
             if (selectable(id) && !committed.has(id)) pending.add(id);
         });
-        // drop plotly's own selection rectangle
-        Plotly.relayout(el, {selections: []});
         redraw(); sync();
+        // drop plotly's own selection outline, then draw the highlight
+        // again: the relayout can otherwise hide it until the next event
+        Plotly.relayout(el, {selections: []}).then(redraw);
     });
     Shiny.addCustomMessageHandler(enc + '_selectAll', function(msg) {
         pendingRemove.clear();
@@ -390,7 +412,10 @@ function(el, x, data) {
                             yaxis = axes$yaxis,
             margin = list(l = 0, r = 0, t = 0, b = 0), dragmode = "select")
     }
-    p <- plotly::config(p, displayModeBar = FALSE, scrollZoom = FALSE)
+    # Only the box and lasso tools in the mode bar.
+    p <- plotly::config(p, displayModeBar = TRUE, displaylogo = FALSE,
+        modeBarButtons = list(list("select2d", "lasso2d")),
+        scrollZoom = FALSE)
     # Vectors, not lists: jsonlite converts a list one element at a time,
     # which took minutes for 100,000 cells. I() keeps a single value an array.
     data <- list(enc = enc, unit = base$unit, ids = I(base$ids),
