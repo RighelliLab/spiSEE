@@ -117,6 +117,18 @@ test_that("the launcher offers the spatial panels in 'Organize panels'", {
                            "FOVZoomPanel")))
 })
 
+test_that("the region panels are offered and build their interface", {
+    spe <- .makeTestSPE()
+    extra <- .extraPanels(spe)
+    for (cl in c("RegionComparePanel", "RegionExpressionPanel")) {
+        expect_true(any(vapply(extra, is, logical(1), cl)))
+        x <- get(cl)()
+        x@PanelId <- 1L
+        ui <- iSEE::.defineInterface(x, spe, list())
+        expect_true(length(ui) > 0)
+    }
+})
+
 test_that("join counts use binary symmetric weights", {
     sfe <- .toSFEWithKNNNeighbors(.makeTestSPE(n_cells = 120), k = 6L)
     lw <- .joincountWeights(sfe)
