@@ -356,8 +356,10 @@ The statistics panel offers, for a gene or for the cell types:
 * local cluster significance (high-high, low-low, ...) at a level set in
     the panel;
 * join-count statistics and a cell-type co-occurrence heatmap;
-* the L-function of the most frequent cell type and the L-cross function
-    of the two most frequent ones (`r BiocStyle::Biocpkg("spatialFDA")`).
+* the L-function of a cell type and the L-cross function of a pair (the
+    most frequent ones unless chosen), drawn as L(r) - r in micrometres,
+    with an optional band from random simulations
+    (`r BiocStyle::CRANpkg("spatstat.explore")`).
 
 ```{r shot-stats, echo = FALSE, eval = TRUE}
 #| fig.cap = paste("Local Moran's I of Adcy1 (left) and cell-type",

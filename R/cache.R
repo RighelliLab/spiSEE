@@ -109,7 +109,7 @@ clearSpatialCache <- function(dir = spatialCacheDir()) {
 # a restart, instead of being recomputed and stored again.
 .COMPUTE_SLOTS <- list(
     SpatialStatsPanel = c("PlotType", "Genes", "LabelCol", "K", "Alpha",
-                            "Selection"),
+                            "LTypes", "LEnvelope", "Selection"),
     SVGPanel          = c("TopN", "K", "Selection"),
     SpatialNichePanel = c("LabelCol", "K", "NNiches", "Lambda", "Selection"),
     RegionComparePanel = c("Statistic", "FocusType", "LabelCol", "K", "TopN",

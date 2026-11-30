@@ -36,6 +36,8 @@ SpatialStatsPanel(
   LabelCol = NA_character_,
   K = 6L,
   Alpha = 0.05,
+  LTypes = character(0),
+  LEnvelope = FALSE,
   ...
 )
 }
@@ -74,6 +76,12 @@ method.}
 \item{Alpha}{Significance level for the local cluster plot: a cell is
 called significant when its adjusted p-value (local Moran's I) is
 below \code{Alpha}. Shown on the plot.}
+
+\item{LTypes}{Up to two cell types for the L-functions (the first for
+\code{lest_plot}, both for \code{lcross_plot}); empty = the most frequent ones.}
+
+\item{LEnvelope}{Draw a band from 39 simulations of complete spatial
+randomness on the L-function plots (slower).}
 }
 \value{
 A \code{SpatialStatsPanel} object.
@@ -87,10 +95,12 @@ on the \code{\link[=SpatialMapPanel]{SpatialMapPanel()}} when the user presses \
 The neighbour graph is a k-nearest-neighbour graph on the cell
 centroids of the region. Moran's I and the local clusters come from
 Voyager, the join counts from spdep. The L-function (\code{lest_plot}) is
-computed for the most frequent cell type and the L-cross function
-(\code{lcross_plot}) for the two most frequent ones (types with at least 10
-cells), with spatialFDA, up to a radius of a quarter of the shorter
-side of the region.
+computed for one cell type and the L-cross function (\code{lcross_plot}) for
+a pair, chosen in \code{LTypes} or else the most frequent types (with at
+least 10 cells), with spatstat, up to a radius of a quarter of the
+shorter side of the region. They are drawn as L(r) - r, in micrometres
+when the unit is known, optionally with a band from 39 simulations of
+complete spatial randomness.
 
 Changing a parameter does not recompute anything: results are computed
 on \emph{Compute} and cached by what they compute (statistic, parameters,

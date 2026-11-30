@@ -7,6 +7,8 @@ setMethod("initialize", "SpatialStatsPanel", function(.Object, ...) {
     if (length(.Object@LabelCol) == 0) .Object@LabelCol <- NA_character_
     if (length(.Object@K) == 0) .Object@K <- 6L
     if (length(.Object@Alpha) == 0) .Object@Alpha <- 0.05
+    if (length(.Object@LTypes) == 0) .Object@LTypes <- character(0)
+    if (length(.Object@LEnvelope) == 0) .Object@LEnvelope <- FALSE
     if (length(.Object@ComputeTrigger) == 0) .Object@ComputeTrigger <- ""
     .Object
 })
@@ -22,8 +24,11 @@ setValidity("SpatialStatsPanel", function(object) {
     msg <- c(
         if (length(a) != 1 || is.na(a) || a <= 0 || a >= 1)
             "'Alpha' must be a single number in (0, 1)",
-        if (.badK(object@K)) "'K' must be a single whole number >= 2")
-    if (length(msg)) msg else TRUE
+        if (.badK(object@K)) "'K' must be a single whole number >= 2",
+        if (length(object@LTypes) > 2) "'LTypes' takes at most 2 types",
+        if (length(object@LEnvelope) != 1 || is.na(object@LEnvelope))
+            "'LEnvelope' must be TRUE or FALSE")
+    if (length(msg) == 0) TRUE else msg
 })
 
 setValidity("SVGPanel", function(object) {
@@ -73,6 +78,13 @@ setMethod(".defineInterface", "SpatialStatsPanel",
         shiny::numericInput(paste0(enc, "_Alpha"),
                             "Significance level (local clusters, adjusted p):",
             value = x@Alpha, min = 0.001, max = 0.5, step = 0.01),
+        shiny::selectizeInput(paste0(enc, "_LTypes"),
+            "Cell types (L-functions; empty = most frequent):",
+            choices = .levelsOf(se, lab), selected = x@LTypes,
+            multiple = TRUE, options = list(maxItems = 2)),
+        shiny::checkboxInput(paste0(enc, "_LEnvelope"),
+            "Random-simulation envelope (39 simulations, slower)",
+            value = isTRUE(x@LEnvelope)),
         .selectionHelp(se),
         .computeButton(enc),
         shiny::helpText("Nothing recomputes until you press Compute.")))
@@ -86,7 +98,8 @@ setMethod(".generateOutput", "SpatialStatsPanel", function(x, se, ...) {
             "Choose a statistic and a region, then press Compute."))
     lab <- if (!is.na(x@LabelCol)) x@LabelCol else .defaultLabelCol(se)
     .computeSpatialStat(.subsetBySelection(se, x@Selection), x@PlotType,
-        genes = x@Genes, group_col = lab, k = x@K, alpha = x@Alpha)
+        genes = x@Genes, group_col = lab, k = x@K, alpha = x@Alpha,
+        l_types = x@LTypes, l_envelope = x@LEnvelope)
 })
 
 #' @rdname SpatialStatsPanel
@@ -121,6 +134,18 @@ setMethod(".createObservers", "SpatialStatsPanel",
                     redraw = FALSE, multiple = TRUE)
     .slotObserver(enc, "LabelCol", input, pObjects, rObjects,
                     cast = as.character, redraw = FALSE)
+    # The L-function types follow the cell-type column.
+    shiny::observeEvent(input[[paste0(enc, "_LabelCol")]], {
+        lab <- input[[paste0(enc, "_LabelCol")]]
+        shiny::updateSelectizeInput(session, paste0(enc, "_LTypes"),
+            choices = .levelsOf(se, lab),
+            selected = intersect(pObjects$memory[[enc]]@LTypes,
+                                    .levelsOf(se, lab)))
+    }, ignoreInit = TRUE)
+    .slotObserver(enc, "LTypes", input, pObjects, rObjects,
+                    cast = as.character, redraw = FALSE, multiple = TRUE)
+    .slotObserver(enc, "LEnvelope", input, pObjects, rObjects,
+                    cast = isTRUE, redraw = FALSE)
     .slotObserver(enc, "K", input, pObjects, rObjects, cast = as.integer,
                     redraw = FALSE)
     .slotObserver(enc, "Alpha", input, pObjects, rObjects, redraw = FALSE,
@@ -140,10 +165,12 @@ setMethod(".createObservers", "SpatialStatsPanel",
 #' The neighbour graph is a k-nearest-neighbour graph on the cell
 #' centroids of the region. Moran's I and the local clusters come from
 #' Voyager, the join counts from spdep. The L-function (`lest_plot`) is
-#' computed for the most frequent cell type and the L-cross function
-#' (`lcross_plot`) for the two most frequent ones (types with at least 10
-#' cells), with spatialFDA, up to a radius of a quarter of the shorter
-#' side of the region.
+#' computed for one cell type and the L-cross function (`lcross_plot`) for
+#' a pair, chosen in `LTypes` or else the most frequent types (with at
+#' least 10 cells), with spatstat, up to a radius of a quarter of the
+#' shorter side of the region. They are drawn as L(r) - r, in micrometres
+#' when the unit is known, optionally with a band from 39 simulations of
+#' complete spatial randomness.
 #'
 #' Changing a parameter does not recompute anything: results are computed
 #' on *Compute* and cached by what they compute (statistic, parameters,
@@ -158,6 +185,10 @@ setMethod(".createObservers", "SpatialStatsPanel",
 #' @param Alpha Significance level for the local cluster plot: a cell is
 #'   called significant when its adjusted p-value (local Moran's I) is
 #'   below `Alpha`. Shown on the plot.
+#' @param LTypes Up to two cell types for the L-functions (the first for
+#'   `lest_plot`, both for `lcross_plot`); empty = the most frequent ones.
+#' @param LEnvelope Draw a band from 39 simulations of complete spatial
+#'   randomness on the L-function plots (slower).
 #' @param ... Other slots: `Selection`, and `ComputeTrigger`, which is set
 #'   when *Compute* is pressed. Give any non-empty value (e.g.
 #'   `ComputeTrigger = "launch"`) to compute the panel when the app opens.
@@ -169,10 +200,12 @@ setMethod(".createObservers", "SpatialStatsPanel",
 #' @export
 SpatialStatsPanel <- function(PlotType = "graph_plot", Genes = character(0),
                                 LabelCol = NA_character_, K = 6L, Alpha = 0.05,
+                                LTypes = character(0), LEnvelope = FALSE,
                                 ...)
     new("SpatialStatsPanel", PlotType = PlotType, Genes = Genes,
         LabelCol = LabelCol,
-        K = as.integer(K), Alpha = as.numeric(Alpha), ...)
+        K = as.integer(K), Alpha = as.numeric(Alpha),
+        LTypes = as.character(LTypes), LEnvelope = isTRUE(LEnvelope), ...)
 
 # SVGPanel
 

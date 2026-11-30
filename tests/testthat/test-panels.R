@@ -521,3 +521,28 @@ test_that("the map's hover layer is a spread subset above the cap", {
     w <- .buildMapWidget(base, "SpatialMapPanel1")
     expect_lte(length(w$x$attrs[[1]]$customdata), 30L)
 })
+
+test_that("L-functions: chosen types, L(r) - r in micrometres, envelope", {
+    skip_on_cran()
+    spe <- .makeTestSPE(n_cells = 300)
+    xy <- SpatialExperiment::spatialCoords(spe)
+    spe$CenterX_global_um <- xy[, 1] * 0.12
+    spe$CenterY_global_um <- xy[, 2] * 0.12
+    lv <- .levelsOf(spe, "SingleR_label")
+    counts <- sort(table(spe$SingleR_label), decreasing = TRUE)
+    expect_identical(.lTypes(character(0), counts, 1L), lv[1])
+    expect_identical(.lTypes(lv[2], counts, 2L), c(lv[2], lv[1]))
+    p <- .lFunctionPlot(spe, "lest_plot", "SingleR_label", types = lv[2])
+    expect_match(p$labels$title, lv[2], fixed = TRUE)
+    expect_match(p$labels$x, "\u00b5m")
+    expect_true(all(is.na(p$data$lo)))
+    # r reaches a quarter of the shorter side, in micrometres
+    side <- min(diff(range(xy[, 1])), diff(range(xy[, 2]))) * 0.12
+    expect_equal(max(p$data$r), side / 4, tolerance = 1e-6)
+    e <- .lFunctionPlot(spe, "lcross_plot", "SingleR_label",
+                        envelope = TRUE)
+    expect_true(all(e$data$lo <= e$data$hi))
+    expect_true(any(vapply(e$layers, function(l)
+        inherits(l$geom, "GeomRibbon"), logical(1))))
+    expect_error(SpatialStatsPanel(LTypes = c("a", "b", "c")), "LTypes")
+})

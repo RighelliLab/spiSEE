@@ -381,3 +381,12 @@
             else "", paste(utils::head(sort(fovs), 12), collapse = ", ")))
     .compactLegend(.spatialFrame(p, sub, full), colData(sub)[[colorby]])
 }
+
+# The categories of a colData column, most frequent first (character(0) for
+# an unknown or empty column).
+.levelsOf <- function(se, col) {
+    if (is.null(col) || is.na(col) || !nzchar(col) ||
+        !col %in% colnames(colData(se))) return(character(0))
+    v <- stats::na.omit(as.character(colData(se)[[col]]))
+    names(sort(table(v), decreasing = TRUE))
+}

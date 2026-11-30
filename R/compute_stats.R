@@ -69,7 +69,8 @@ NULL
 
 .computeSpatialStat <- function(se, plot_type, genes = character(0),
                                 group_col = NA_character_, k = 6L,
-                                alpha = 0.05) {
+                                alpha = 0.05, l_types = character(0),
+                                l_envelope = FALSE) {
     has_groups <- !is.na(group_col) &&
         group_col %in% colnames(colData(se)) &&
         !all(is.na(colData(se)[[group_col]]))
@@ -88,7 +89,8 @@ NULL
     }
     # L-functions work on point patterns; no neighbour graph involved.
     if (plot_type %in% c("lest_plot", "lcross_plot"))
-        return(.lFunctionPlot(se, plot_type, group_col))
+        return(.lFunctionPlot(se, plot_type, group_col, l_types,
+                                l_envelope))
 
     sfe <- .toSFEWithKNNNeighbors(se, k)
     genes <- intersect(genes, rownames(sfe))
@@ -109,27 +111,79 @@ NULL
         .notAvailablePlot(paste("Unknown plot type:", plot_type)))
 }
 
-# Lest of the most frequent cell type, Lcross of the two most frequent ones
-# (spatialFDA; types with >= 10 cells). The radius goes up to a quarter of
-# the shorter side of the region, the usual limit for edge corrections.
-.lFunctionPlot <- function(se, plot_type, group_col) {
+# L(r) - r of one cell type (Lest) or of a pair (Lcross), with spatstat,
+# in micrometres when the unit is known. `types`: the chosen types (first =
+# Lest; first two = Lcross); missing ones are the most frequent types with
+# >= 10 cells. The radius goes up to a quarter of the shorter side of the
+# region, the usual limit for edge corrections. `envelope`: a pointwise band
+# from 39 simulations of complete spatial randomness (CSR).
+.lFunctionPlot <- function(se, plot_type, group_col, types = character(0),
+                            envelope = FALSE) {
     labs <- droplevels(factor(colData(se)[[group_col]]))
     counts <- sort(table(labs), decreasing = TRUE)
-    top <- names(counts[counts >= 10])
-    n_needed <- if (plot_type == "lcross_plot") 2 else 1
-    if (length(top) < n_needed) {
+    n_needed <- if (plot_type == "lcross_plot") 2L else 1L
+    chosen <- .lTypes(types, counts, n_needed)
+    if (is.null(chosen))
         return(.notAvailablePlot(
             "Not enough cells per cell type in this selection"))
+    u <- .spatialUnits(se)
+    xy <- SpatialExperiment::spatialCoords(se) * u$f
+    keep <- !is.na(labs)
+    win <- spatstat.geom::owin(range(xy[keep, 1]), range(xy[keep, 2]))
+    X <- spatstat.geom::ppp(xy[keep, 1], xy[keep, 2], window = win,
+                            marks = labs[keep], check = FALSE)
+    r <- .lRadii(xy[keep, , drop = FALSE])
+    fun <- if (n_needed == 1L) spatstat.explore::Lest
+        else spatstat.explore::Lcross
+    args <- list(r = r, correction = "isotropic")
+    if (n_needed == 1L) X <- spatstat.geom::unmark(X[X$marks == chosen[1]])
+    else args <- c(args, list(i = chosen[1], j = chosen[2]))
+    d <- if (isTRUE(envelope)) {
+        e <- do.call(spatstat.explore::envelope, c(list(X, fun, nsim = 39L,
+            verbose = FALSE, savefuns = FALSE), args))
+        data.frame(r = e$r, obs = e$obs - e$r, lo = e$lo - e$r,
+                    hi = e$hi - e$r)
+    } else {
+        f <- do.call(fun, c(list(X), args))
+        data.frame(r = f$r, obs = f$iso - f$r, lo = NA_real_, hi = NA_real_)
     }
-    res <- spatialFDA::calcMetricPerFov(
-        spe = se, fun = if (plot_type == "lest_plot") "Lest" else "Lcross",
-        subsetby = "sample_id", marks = group_col,
-        selection = top[seq_len(n_needed)],
-        rSeq = .lRadii(SpatialExperiment::spatialCoords(se)),
-        by = "sample_id", ncores = 1)
-    spatialFDA::plotMetricPerFov(res, theo = TRUE, correction = "iso",
-        x = "r", imageId = "sample_id") +
-        ggplot2::theme(legend.position = "bottom")
+    .lPlot(d, chosen, n_needed, u$unit, envelope)
+}
+
+# The types to use: the chosen ones present with >= 10 cells, completed by
+# the most frequent such types; NULL when there are not enough.
+.lTypes <- function(types, counts, n_needed) {
+    ok <- names(counts[counts >= 10])
+    chosen <- unique(c(intersect(types[nzchar(types)], ok), ok))
+    if (length(chosen) < n_needed) return(NULL)
+    chosen[seq_len(n_needed)]
+}
+
+.lPlot <- function(d, chosen, n_needed, unit, envelope) {
+    title <- if (n_needed == 1L) sprintf("L(r) - r: %s", chosen[1])
+        else sprintf("Lcross(r) - r: %s to %s", chosen[1], chosen[2])
+    p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$r))
+    if (isTRUE(envelope))
+        p <- p + ggplot2::geom_ribbon(ggplot2::aes(ymin = .data$lo,
+                                                    ymax = .data$hi),
+                                        fill = "grey80")
+    p + ggplot2::geom_hline(yintercept = 0, linetype = "dashed",
+                            colour = "grey40") +
+        ggplot2::geom_line(ggplot2::aes(y = .data$obs), colour = "#B3261E",
+                            linewidth = 1) +
+        ggplot2::labs(x = sprintf("r (%s)", unit),
+            y = sprintf("L(r) - r (%s)", unit),
+            title = paste(strwrap(title, 40), collapse = "\n"),
+            caption = paste(strwrap(paste(
+                "Above 0: more", if (n_needed == 1L) "clustered" else
+                    "neighbours of the second type around the first",
+                "than at random; below 0: fewer. Dashed: complete spatial",
+                "randomness.", if (isTRUE(envelope)) paste("Grey: range of",
+                    "39 random simulations (pointwise, about 5%).")),
+                60), collapse = "\n")) +
+        ggplot2::theme_minimal(base_size = 13) +
+        ggplot2::theme(plot.caption = ggplot2::element_text(size = 9,
+            colour = "grey40"), panel.grid.minor = ggplot2::element_blank())
 }
 
 .lRadii <- function(xy) {

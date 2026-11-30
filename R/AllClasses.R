@@ -82,7 +82,8 @@ setClass("FOVStatsPanel", contains = "SpatialPanelBase")
 setClass("SpatialStatsPanel", contains = "SpatialPanelBase",
     slots = c(PlotType = "character", Genes = "character",
                 LabelCol = "character",
-        K = "integer", Alpha = "numeric", ComputeTrigger = "character"))
+        K = "integer", Alpha = "numeric", LTypes = "character",
+        LEnvelope = "logical", ComputeTrigger = "character"))
 
 #' @inheritParams SpatialMapPanel
 #' @rdname SVGPanel
