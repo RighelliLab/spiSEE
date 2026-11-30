@@ -105,7 +105,12 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
         RegionExpressionPanel())
     if (.selectionUnit(spe) == "fov") extra <- c(extra,
         list(FOVZoomPanel(), FOVStatsPanel()))
-    extra
+    # iSEE's own panels (a ReducedDimensionPlot needs a reducedDim).
+    isee <- list(iSEE::FeatureAssayPlot(), iSEE::ColumnDataPlot(),
+        iSEE::RowDataTable(), iSEE::ColumnDataTable())
+    if (length(SingleCellExperiment::reducedDimNames(spe)))
+        isee <- c(list(iSEE::ReducedDimensionPlot()), isee)
+    c(extra, isee)
 }
 
 .defaultPanels <- function(spe, mode, selection = "",

@@ -166,7 +166,9 @@ getPlatform(spe)
     are shown at once.
 * **Combine freely**: the spatial panels work next to any iSEE panel
     (reduced dimensions, feature assays, tables), and *Organize panels* adds
-    or removes panels while the app runs.
+    or removes panels while the app runs. A selection made in an iSEE panel
+    (a lasso on a UMAP, say) drives the other iSEE panels, not the spatial
+    ones: those follow the selection applied on the overview map.
 
 # The panels
 
