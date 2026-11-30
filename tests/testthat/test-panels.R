@@ -482,3 +482,22 @@ test_that("polygons are capped by the size of the plotted selection", {
     tp <- .tissuePlot(spe, spe$Level1, "t", use_polygons = TRUE)
     expect_match(tp$labels$caption, "Polygons off")
 })
+
+test_that("the map's hover layer is a spread subset above the cap", {
+    set.seed(1)
+    xy <- cbind(runif(5000, 0, 100), runif(5000, 0, 50))
+    expect_identical(.gridSubset(xy, 10000L), seq_len(5000))
+    s <- .gridSubset(xy, 500L)
+    expect_lte(length(s), 500L)
+    expect_gt(length(s), 300L)
+    # spread over the tissue: every quarter keeps some cells
+    q <- paste(xy[s, 1] > 50, xy[s, 2] > 25)
+    expect_length(unique(q), 4L)
+    withr::local_options(spiSEE.map_points = 30L)
+    spe <- .makeTestVisiumHDSPE(n_cells = 60)
+    base <- .buildMapBase(spe, "cell")
+    expect_lte(length(base$hit), 30L)
+    expect_length(base$ids, 60L)
+    w <- .buildMapWidget(base, "SpatialMapPanel1")
+    expect_lte(length(w$x$attrs[[1]]$customdata), 30L)
+})

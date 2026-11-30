@@ -92,7 +92,8 @@ setMethod(".defineInterface", "SpatialMapPanel", function(x, se, select_info) {
 # The background depends on the cells, their coordinates and (tiles) the
 # FOVs: the dataset fingerprint covers them all.
 .mapCacheKey <- function(se, unit) {
-    digest::digest(list(unit, .fingerprintOf(se)), algo = "xxhash64")
+    digest::digest(list(unit, .fingerprintOf(se), .mapPointMax(), "hit"),
+                    algo = "xxhash64")
 }
 
 .cachedMapBase <- function(se) {
@@ -197,7 +198,33 @@ setMethod(".defineInterface", "SpatialMapPanel", function(x, se, select_info) {
         ggplot2::coord_fixed(xlim = xr, ylim = yr,
                             expand = FALSE) + ggplot2::theme_void()
     list(png_raw = .savePNG(bg, xr, yr), xr = xr, yr = yr,
-        ids = colnames(se), px = unname(xy[, 1]), py = unname(xy[, 2]))
+        ids = colnames(se), px = unname(xy[, 1]), py = unname(xy[, 2]),
+        hit = .gridSubset(xy, .mapPointMax()))
+}
+
+# Above this many cells (option "spiSEE.map_points", default 50,000) the
+# map's invisible hover/click layer holds a grid-binned subset of cells:
+# plotly slows to a halt with hundreds of thousands of markers. The image
+# still shows all cells, and a box selection is resolved on all cells from
+# its coordinates.
+.mapPointMax <- function() {
+    as.integer(getOption("spiSEE.map_points", 50000L))
+}
+
+# Indices of at most about n_max cells spread evenly over the tissue: one
+# cell per square of a grid sized so that the occupied squares number about
+# n_max. All indices when there are few cells.
+.gridSubset <- function(xy, n_max) {
+    n <- nrow(xy)
+    if (n <= n_max) return(seq_len(n))
+    area <- diff(range(xy[, 1])) * diff(range(xy[, 2]))
+    side <- sqrt(max(area, 1e-9) / n_max)
+    repeat {
+        cell <- paste(floor(xy[, 1] / side), floor(xy[, 2] / side))
+        keep <- which(!duplicated(cell))
+        if (length(keep) <= n_max) return(keep)
+        side <- side * 1.1
+    }
 }
 
 # Widget
@@ -278,12 +305,29 @@ function(el, x, data) {
         if (!pt || !selectable(pt.customdata)) return;
         toggle(pt.customdata);
     });
+    // Cells inside a box, tested on all cells (the hover layer may hold
+    // only a subset of them).
+    function cellsInBox(r) {
+        var x0 = Math.min(r.x[0], r.x[1]), x1 = Math.max(r.x[0], r.x[1]),
+            y0 = Math.min(r.y[0], r.y[1]), y1 = Math.max(r.y[0], r.y[1]);
+        var out = [];
+        ids.forEach(function(id, i) {
+            var x = data.px[i], y = data.py[i];
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1) out.push(id);
+        });
+        return out;
+    }
     // box select: always additive
     el.on('plotly_selected', function(evt) {
-        if (!evt || !evt.points || evt.points.length === 0) return;
-        evt.points.forEach(function(pt) {
-            if (selectable(pt.customdata) && !committed.has(pt.customdata))
-                pending.add(pt.customdata);
+        if (!evt) return;
+        var hits = [];
+        if (unit === 'cell' && evt.range) hits = cellsInBox(evt.range);
+        else if (evt.points) hits = evt.points.map(function(pt) {
+            return pt.customdata;
+        });
+        if (hits.length === 0) return;
+        hits.forEach(function(id) {
+            if (selectable(id) && !committed.has(id)) pending.add(id);
         });
         // drop plotly's own selection rectangle
         Plotly.relayout(el, {selections: []});
@@ -328,9 +372,12 @@ function(el, x, data) {
                             xaxis = axes$xaxis, yaxis = axes$yaxis,
             margin = list(l = 0, r = 0, t = 0, b = 0), dragmode = "select")
     } else {
-        p <- plotly::plot_ly(x = base$px, y = base$py, type = "scattergl",
-                            mode = "markers",
-            marker = list(opacity = 0, size = 16), customdata = base$ids,
+        # Older cached map bases have no "hit": all cells.
+        hit <- if (is.null(base$hit)) seq_along(base$ids) else base$hit
+        p <- plotly::plot_ly(x = base$px[hit], y = base$py[hit],
+                            type = "scattergl", mode = "markers",
+            marker = list(opacity = 0, size = 16),
+            customdata = base$ids[hit],
             hoverinfo = "skip", source = enc)
         # Trace 1 holds the highlighted cells; seeded with one point, cleared
         # on mount.
