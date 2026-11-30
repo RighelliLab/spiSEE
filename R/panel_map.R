@@ -391,11 +391,13 @@ function(el, x, data) {
             margin = list(l = 0, r = 0, t = 0, b = 0), dragmode = "select")
     }
     p <- plotly::config(p, displayModeBar = FALSE, scrollZoom = FALSE)
-    data <- list(enc = enc, unit = base$unit, ids = as.list(base$ids),
-                committed = as.list(committed))
+    # Vectors, not lists: jsonlite converts a list one element at a time,
+    # which took minutes for 100,000 cells. I() keeps a single value an array.
+    data <- list(enc = enc, unit = base$unit, ids = I(base$ids),
+                committed = I(as.character(committed)))
     if (base$unit == "cell") {
-        data$px <- as.list(base$px)
-        data$py <- as.list(base$py)
+        data$px <- I(base$px)
+        data$py <- I(base$py)
     }
     htmlwidgets::onRender(p, .MAP_JS, data = data)
 }
@@ -450,7 +452,7 @@ setMethod(".createObservers", "SpatialMapPanel",
 
     shiny::observeEvent(input[[paste0(enc, "_mounted")]], {
         session$sendCustomMessage(paste0(enc, "_markCommitted"),
-            as.list(.splitIDs(pObjects$memory[[enc]]@CommittedIDs)))
+            I(.splitIDs(pObjects$memory[[enc]]@CommittedIDs)))
     }, ignoreInit = TRUE)
 
     shiny::observeEvent(input[[paste0(enc, "_ClearPending")]],
@@ -567,7 +569,8 @@ setMethod(".createObservers", "SpatialMapPanel",
     pObjects$memory[[enc]]@CommittedIDs <- sel
     pObjects$memory[[enc]]@PendingIDs <- ""
     pObjects$memory[[enc]]@PendingRemoveIDs <- ""
-    session$sendCustomMessage(paste0(enc, "_markCommitted"), as.list(ids))
+    session$sendCustomMessage(paste0(enc, "_markCommitted"),
+                                I(as.character(ids)))
 }
 
 
