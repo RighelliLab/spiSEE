@@ -379,7 +379,8 @@ test_that("per-FOV summary works from colData, fov_stats or nothing", {
     spe <- .makeTestSPE()
     p <- .generateOutput(FOVStatsPanel(), spe)
     expect_s3_class(p, "ggplot")
-    expect_setequal(unique(p$data$name), utils::head(.qcMetrics(spe), 6))
+    expect_setequal(sub(" \\(.*\\)$", "", unique(p$data$name)),
+                    utils::head(.qcMetrics(spe), 6))
     S4Vectors::metadata(spe)$fov_stats <- data.frame(fov = spe$fov,
         name = "log total", value = log(spe$total))
     p2 <- .generateOutput(FOVStatsPanel(Selection = "1,2"), spe)
@@ -563,4 +564,22 @@ test_that("small samples get a warning caption, not a block", {
     p2 <- .computeSpatialStat(big, "joincount_plot",
                                 group_col = "SingleR_label", k = 6L)
     expect_null(p2$labels$caption)
+})
+
+test_that("per-FOV summary: readable with few and with many FOVs", {
+    spe <- .makeTestSPE(n_cells = 400)
+    spe$fov <- as.character(rep(seq_len(40), length.out = ncol(spe)))
+    many <- .generateOutput(FOVStatsPanel(), spe)
+    expect_true(any(vapply(many$layers, function(l)
+        inherits(l$geom, "GeomLinerange"), logical(1))))
+    expect_match(many$labels$caption, "40 FOVs")
+    few <- .generateOutput(FOVStatsPanel(Selection = "1,2,3"), spe)
+    expect_true(any(vapply(few$layers, function(l)
+        inherits(l$geom, "GeomBoxplot"), logical(1))))
+    # stored log10 values are labelled as such
+    v <- spe$total
+    expect_identical(.withScale(rep("total", 3), log10(v[1:3]) * 0 +
+        log10(stats::median(v)), spe), rep("total (log10)", 3))
+    expect_identical(.withScale("total", stats::median(v), spe),
+                        "total (linear)")
 })

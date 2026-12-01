@@ -170,6 +170,8 @@ setMethod(".generateOutput", "FOVStatsPanel", function(x, se, ...) {
     fov_long <- .fovLong(se)
     if (is.null(fov_long))
         return(.notAvailablePlot("No QC metric to summarise per FOV"))
+    # scales read on the whole table, before the selection
+    fov_long$name <- .withScale(fov_long$name, fov_long$value, se)
     sel <- .splitIDs(x@Selection)
     if (length(sel)) fov_long <- fov_long[as.character(fov_long$fov) %in% sel,
                                             , drop = FALSE]
@@ -179,19 +181,66 @@ setMethod(".generateOutput", "FOVStatsPanel", function(x, se, ...) {
     all_ids <- .allRegionIDs(se)
     fov_long$fov <- factor(fov_long$fov,
         levels = c(intersect(all_ids, u), setdiff(u, all_ids)))
+    .fovStatsPlot(fov_long)
+})
+
+# Metric names with their scale, e.g. "Area_um (log10)": a stored per-FOV
+# table may hold log values. The scale is the one whose transform of the
+# colData column's median matches the stored median; "linear" when they
+# agree as they are.
+.withScale <- function(name, value, se) {
+    cd <- colData(se)
+    lab <- vapply(unique(name), function(nm) {
+        if (!nm %in% colnames(cd) || !is.numeric(cd[[nm]])) return(nm)
+        raw <- stats::median(cd[[nm]], na.rm = TRUE)
+        st <- stats::median(value[name == nm], na.rm = TRUE)
+        tf <- c(linear = raw, log10 = log10(raw), log2 = log2(raw),
+                `log(1+x)` = log1p(raw))
+        ok <- is.finite(tf) & abs(tf - st) <= 0.02 * max(abs(st), 1e-9)
+        if (any(ok)) sprintf("%s (%s)", nm, names(tf)[ok][1]) else nm
+    }, character(1))
+    unname(lab[name])
+}
+
+# Boxplots per FOV up to 30 FOVs (coloured up to 12); above that, each
+# FOV's median and interquartile range, so 130 FOVs stay readable. FOV
+# labels are vertical, every 10th one beyond 15 FOVs.
+.fovStatsPlot <- function(fov_long) {
     n <- nlevels(fov_long$fov)
     brk <- levels(fov_long$fov)
     if (n > 15) brk <- brk[unique(c(1, seq(10, n, by = 10)))]
-    ggplot2::ggplot(fov_long, ggplot2::aes(fov, value, fill = fov)) +
-        ggplot2::facet_wrap(~name, nrow = 3, scales = "free_y") +
-        ggplot2::geom_boxplot(linewidth = 0.2, outlier.size = 0.2,
-                                show.legend = FALSE) +
+    p <- ggplot2::ggplot(fov_long, ggplot2::aes(.data$fov, .data$value))
+    if (n <= 30) {
+        p <- p + if (n <= 12)
+            ggplot2::geom_boxplot(ggplot2::aes(fill = .data$fov),
+                linewidth = 0.2, outlier.size = 0.2, show.legend = FALSE)
+        else ggplot2::geom_boxplot(fill = "grey80", linewidth = 0.2,
+                                    outlier.size = 0.2)
+        what <- "Boxplots of the cells of each FOV"
+    } else {
+        q <- stats::aggregate(value ~ fov + name, fov_long, function(v)
+            stats::quantile(v, c(0.25, 0.5, 0.75), na.rm = TRUE))
+        q <- data.frame(fov = q$fov, name = q$name, lo = q$value[, 1],
+                        mid = q$value[, 2], hi = q$value[, 3])
+        p <- ggplot2::ggplot(q, ggplot2::aes(.data$fov, .data$mid)) +
+            ggplot2::geom_linerange(ggplot2::aes(ymin = .data$lo,
+                ymax = .data$hi), colour = "grey60", linewidth = 0.4) +
+            ggplot2::geom_point(size = 0.8, colour = "grey20")
+        what <- sprintf(paste("%d FOVs: median (point) and interquartile",
+            "range (line) of each FOV; select FOVs for boxplots"), n)
+    }
+    p + ggplot2::facet_wrap(~name, nrow = 3, scales = "free_y") +
         ggplot2::scale_x_discrete(breaks = brk) + ggplot2::theme_minimal() +
         ggplot2::theme(legend.position = "none",
-                        panel.grid.minor = ggplot2::element_blank()) +
-        ggplot2::labs(x = "FOV", y = NULL,
-                        title = "QC metrics per field of view")
-})
+                        axis.text.x = ggplot2::element_text(angle = 90,
+                            vjust = 0.5, hjust = 1, size = 8),
+                        panel.grid.minor = ggplot2::element_blank(),
+                        plot.caption = ggplot2::element_text(size = 9,
+                                                            colour = "grey40")) +
+        ggplot2::labs(x = "FOV", y = "Value (scale in each title)",
+                        title = "QC metrics per field of view",
+                        caption = paste(strwrap(what, 70), collapse = "\n"))
+}
 
 #' @rdname FOVStatsPanel
 #' @export
