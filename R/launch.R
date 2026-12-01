@@ -20,8 +20,9 @@
 #'   ids are dropped with a warning.
 #' @param regions Named regions to compare in the [RegionComparePanel()]:
 #'   a named list (or named character vector) of FOV or cell ids, each a
-#'   character vector or one comma-separated string. More can be saved in
-#'   the app from the overview map.
+#'   character vector or one comma-separated string; or the path of a CSV
+#'   file exported from the app (*Export* under *Saved regions*). More
+#'   can be saved in the app from the overview map.
 #' @param sample With several samples (`spe$sample_id`), the one to show:
 #'   the app shows one sample at a time (one map, one coordinate system).
 #'   Open one app per sample to compare them.
@@ -254,6 +255,11 @@ spiSEE <- function(spe, mode = c("analysis", "qc"), platform = NULL,
 .checkRegions <- function(regions, spe) {
     empty <- stats::setNames(character(0), character(0))
     if (is.null(regions) || !length(regions)) return(empty)
+    # a CSV file exported from the app
+    if (is.character(regions) && length(regions) == 1 &&
+        is.null(names(regions)) && grepl("\\.csv$", regions,
+                                            ignore.case = TRUE))
+        regions <- .readRegionsCSV(regions)
     nm <- names(regions)
     if (is.null(nm) || any(!nzchar(nm)) || anyDuplicated(nm))
         stop("'regions' must have unique, non-empty names", call. = FALSE)

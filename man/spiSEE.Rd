@@ -50,8 +50,9 @@ the least recently used images are removed first.}
 
 \item{regions}{Named regions to compare in the \code{\link[=RegionComparePanel]{RegionComparePanel()}}:
 a named list (or named character vector) of FOV or cell ids, each a
-character vector or one comma-separated string. More can be saved in
-the app from the overview map.}
+character vector or one comma-separated string; or the path of a CSV
+file exported from the app (\emph{Export} under \emph{Saved regions}). More
+can be saved in the app from the overview map.}
 
 \item{colours}{Colours of chosen categories, used in every panel: a named
 list with one element per \code{colData} column, each a character vector of

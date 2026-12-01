@@ -73,7 +73,16 @@ setMethod(".defineInterface", "SpatialMapPanel", function(x, se, select_info) {
             shiny::column(3, shiny::actionButton(paste0(enc, "_ShowRegion"),
                 "Show", class = "btn btn-default btn-sm", width = "100%")),
             shiny::column(3, shiny::actionButton(paste0(enc, "_DeleteRegion"),
-                "Delete", class = "btn btn-default btn-sm", width = "100%")))
+                "Delete", class = "btn btn-default btn-sm", width = "100%"))),
+        # Saved regions as a CSV file (region, ids), to keep them after a
+        # restart: spiSEE(regions = "file.csv") loads one at launch.
+        shiny::fluidRow(
+            shiny::column(4, shiny::downloadButton(
+                paste0(enc, "_ExportRegions"), "Export",
+                class = "btn btn-default btn-sm", style = "width:100%")),
+            shiny::column(8, shiny::fileInput(paste0(enc, "_ImportRegions"),
+                NULL, accept = ".csv", buttonLabel = "Import...",
+                placeholder = "regions CSV")))
     ))
 })
 
@@ -453,6 +462,10 @@ setMethod(".renderOutput", "SpatialMapPanel",
         .buildMapWidget(.cachedMapBase(se), plot_name,
             .splitIDs(pObjects$memory[[plot_name]]@CommittedIDs)),
         plot_name))
+    output[[paste0(plot_name, "_ExportRegions")]] <- shiny::downloadHandler(
+        filename = function() "spiSEE_regions.csv",
+        content = function(file) .writeRegionsCSV(
+            pObjects$memory[[plot_name]]@SavedRegions, file))
 })
 
 #' @rdname SpatialMapPanel
@@ -521,6 +534,19 @@ setMethod(".createObservers", "SpatialMapPanel",
         nm <- input[[paste0(enc, "_RegionChoice")]]
         if (length(nm) == 1 && nm %in% names(saved))
             apply_sel(.splitIDs(saved[[nm]]))
+    }, ignoreInit = TRUE)
+
+    shiny::observeEvent(input[[paste0(enc, "_ImportRegions")]], {
+        f <- input[[paste0(enc, "_ImportRegions")]]
+        res <- .importRegions(pObjects$memory[[enc]]@SavedRegions,
+                                f$datapath, se)
+        if (!is.null(res$error)) {
+            shiny::showNotification(res$error, type = "error")
+            return()
+        }
+        pObjects$memory[[enc]]@SavedRegions <- res$regions
+        .regionsChanged(enc, session, pObjects, rObjects)
+        shiny::showNotification(res$message, type = "message")
     }, ignoreInit = TRUE)
 
     shiny::observeEvent(input[[paste0(enc, "_DeleteRegion")]], {
@@ -630,3 +656,40 @@ setMethod(".createObservers", "SpatialMapPanel",
 #' SpatialMapPanel()
 #' @export
 SpatialMapPanel <- function(...) new("SpatialMapPanel", ...)
+
+# Saved regions <-> CSV file with columns region and ids (comma-separated
+# FOV or cell ids).
+.writeRegionsCSV <- function(saved, file) {
+    utils::write.csv(data.frame(region = names(saved),
+                                ids = unname(as.character(saved))),
+                        file, row.names = FALSE)
+}
+
+.readRegionsCSV <- function(file) {
+    d <- utils::read.csv(file, colClasses = "character",
+                            check.names = FALSE)
+    if (!all(c("region", "ids") %in% names(d)))
+        stop("A regions CSV needs the columns 'region' and 'ids'.",
+                call. = FALSE)
+    stats::setNames(d$ids, d$region)
+}
+
+# Regions read from a CSV, checked against the dataset, added to the saved
+# ones (a region of the same name is replaced).
+.importRegions <- function(saved, file, se) {
+    warn <- NULL
+    new <- tryCatch(withCallingHandlers(
+        .checkRegions(.readRegionsCSV(file), se),
+        warning = function(w) {
+            warn <<- conditionMessage(w)
+            invokeRestart("muffleWarning")
+        }), error = function(e) e)
+    if (inherits(new, "error")) return(list(error = conditionMessage(new)))
+    if (!length(new))
+        return(list(error = "No region of this dataset in the file."))
+    if (!length(saved)) saved <- stats::setNames(character(0), character(0))
+    saved[names(new)] <- new
+    list(regions = saved, message = paste(c(sprintf("%d region%s imported.",
+        length(new), if (length(new) > 1) "s" else ""), warn),
+        collapse = " "))
+}

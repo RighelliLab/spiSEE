@@ -294,3 +294,20 @@ test_that("QC flags are not used as cell types", {
     spe$cell_type <- sample(c("A", "B"), ncol(spe), TRUE)
     expect_identical(.defaultLabelCol(spe), "cell_type")
 })
+
+test_that("saved regions survive an export and an import", {
+    spe <- .makeTestSPE()
+    saved <- c(core = "1,2", edge = "3")
+    f <- withr::local_tempfile(fileext = ".csv")
+    .writeRegionsCSV(saved, f)
+    expect_identical(.readRegionsCSV(f), saved)
+    # back in a fresh app (nothing saved) ...
+    res <- .importRegions(character(0), f, spe)
+    expect_identical(res$regions, saved)
+    expect_match(res$message, "2 regions imported")
+    # ... and at launch
+    expect_identical(.checkRegions(f, spe), saved)
+    bad <- withr::local_tempfile(fileext = ".csv")
+    writeLines("name,cells\na,1", bad)
+    expect_match(.importRegions(saved, bad, spe)$error, "'region' and 'ids'")
+})
