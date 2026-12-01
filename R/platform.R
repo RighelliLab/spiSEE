@@ -101,7 +101,8 @@ getPlatform <- function(spe) {
     ok <- vapply(colnames(cd), function(nm) {
         v <- cd[[nm]]
         (is.factor(v) || is.character(v) || is.logical(v)) &&
-            length(unique(stats::na.omit(v))) %in% 2:60
+            length(unique(stats::na.omit(v))) %in% 2:60 &&
+            !.isColourCodes(v)
     }, logical(1))
     cand <- setdiff(colnames(cd)[ok], c("sample_id", "polygons"))
     known <- intersect(c(.platformInfo(se)$label_cols, "cell_type",
@@ -121,6 +122,13 @@ getPlatform <- function(spe) {
     cand <- cand[!vapply(cand, function(nm) .isFlagColumn(cd[[nm]], nm),
                             logical(1))]
     if (length(cand)) cand[1] else NA_character_
+}
+
+# Columns of colour codes ("#1F77B4", e.g. SingleR_label_colors) are not
+# annotations.
+.isColourCodes <- function(v) {
+    v <- stats::na.omit(as.character(v))
+    length(v) > 0 && all(grepl("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", v))
 }
 
 # QC flags are not cell types: logical columns, outlier columns, and

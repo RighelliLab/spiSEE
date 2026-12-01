@@ -327,9 +327,7 @@ setMethod(".createObservers", "SVGPanel",
             }
             gene <- tbl$gene[idx]
             pObjects$memory[[target]]@ColorBy <- gene
-            shiny::updateSelectizeInput(session, paste0(target, "_ColorBy"),
-                                        selected = gene,
-                choices = .colorByChoices(se), server = TRUE)
+            .fillColorBy(session, target, se, gene)
             .spatialUpdate(target, rObjects)
         },
         ignoreInit = TRUE,

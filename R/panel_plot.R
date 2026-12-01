@@ -96,10 +96,32 @@ setMethod(".panelColor", "SpatialPlotPanel", function(x) "#EF476F")
 setMethod(".defineOutput", "SpatialPlotPanel", function(x)
     .withBusy(shiny::plotOutput(.getEncodedName(x), height = "600px")))
 
-# Menu content: annotations, then QC metrics, then genes.
-.colorByChoices <- function(se) {
-    c(.labelColumns(se), grep("^PC", colnames(colData(se)), value = TRUE),
-        .qcMetrics(se), .geneChoices(se))
+# Menu content: annotations, then QC metrics (and PCs), then genes, as a
+# table for a server-side selectize with option groups.
+.colorByGroups <- function(se) {
+    lab <- .labelColumns(se)
+    qc <- unique(c(grep("^PC", colnames(colData(se)), value = TRUE),
+                    .qcMetrics(se)))
+    genes <- setdiff(.geneChoices(se), c(lab, qc))
+    v <- c(lab, qc, genes)
+    data.frame(value = v, label = v,
+        group = rep(c("Annotation", "QC", "Genes"),
+                    c(length(lab), length(qc), length(genes))),
+        stringsAsFactors = FALSE)
+}
+
+.COLOR_BY_OPTIONS <- list(optgroupField = "group",
+    optgroupValueField = "value", optgroupLabelField = "label",
+    lockOptgroupOrder = TRUE,
+    optgroups = list(list(value = "Annotation", label = "Annotation"),
+        list(value = "QC", label = "QC"),
+        list(value = "Genes", label = "Genes")))
+
+# Fills the Colour-by menu of `enc` (server-side: gene lists are long).
+.fillColorBy <- function(session, enc, se, selected) {
+    shiny::updateSelectizeInput(session, paste0(enc, "_ColorBy"),
+        choices = .colorByGroups(se), selected = selected, server = TRUE,
+        options = .COLOR_BY_OPTIONS)
 }
 
 # "" means: first label column, else first QC metric, else first gene.
@@ -257,8 +279,7 @@ setMethod(".createObservers", "SpatialPlotPanel",
             function(x, se, input, session, pObjects, rObjects) {
     callNextMethod()
     enc <- .getEncodedName(x)
-    .serverSelectize(session, enc, "ColorBy", .colorByChoices(se),
-                    .resolveColorBy(x, se))
+    .fillColorBy(session, enc, se, .resolveColorBy(x, se))
     .slotObserver(enc, "ColorBy", input, pObjects, rObjects,
                     cast = .castColorBy)
     .slotObserver(enc, "UsePolygons", input, pObjects, rObjects,

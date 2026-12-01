@@ -600,3 +600,16 @@ test_that("the lower outlier fence is clamped at 0 for counts", {
         if (inherits(l$geom, "GeomVline")) l$data$x))
     expect_true(all(v >= 0))
 })
+
+test_that("the colour-by menu is grouped and skips colour codes", {
+    spe <- .makeTestSPE()
+    spe$SingleR_label_colors <- sample(c("#1F77B4", "#FF7F0E"), ncol(spe),
+                                        TRUE)
+    expect_true(.isColourCodes(spe$SingleR_label_colors))
+    expect_false(.isColourCodes(spe$SingleR_label))
+    g <- .colorByGroups(spe)
+    expect_false("SingleR_label_colors" %in% g$value)
+    expect_identical(unique(g$group), c("Annotation", "QC", "Genes"))
+    expect_identical(g$group[g$value == "total"], "QC")
+    expect_false(anyDuplicated(g$value) > 0)
+})
