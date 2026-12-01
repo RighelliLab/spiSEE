@@ -253,11 +253,12 @@ setMethod(".createObservers", "RegionComparePanel",
     # New cell-type column: new list of cell types to focus on. The input
     # first reports the column the interface was built with: not a change,
     # so the chosen focus type is kept.
-    last_lab <- .chosenLabel(x, se, .labelColumns(se))
+    last <- new.env(parent = emptyenv())
+    last$lab <- .chosenLabel(x, se, .labelColumns(se))
     shiny::observeEvent(input[[paste0(enc, "_LabelCol")]], {
         lab <- as.character(input[[paste0(enc, "_LabelCol")]])
-        if (identical(lab, last_lab)) return()
-        last_lab <<- lab
+        if (identical(lab, last$lab)) return()
+        last$lab <- lab
         shiny::updateSelectizeInput(session, paste0(enc, "_FocusType"),
             choices = .focusChoices(se, lab), selected = "*")
     }, ignoreInit = TRUE)

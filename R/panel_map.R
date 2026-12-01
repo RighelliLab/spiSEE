@@ -502,6 +502,7 @@ setMethod(".createObservers", "SpatialMapPanel",
     }, ignoreInit = TRUE)
 
     .savedRegionObservers(enc, input, session, pObjects, rObjects, apply_sel)
+    .importRegionObserver(enc, se, input, session, pObjects, rObjects)
 })
 
 # Save, show and delete named regions. A saved region is the applied
@@ -534,19 +535,6 @@ setMethod(".createObservers", "SpatialMapPanel",
         nm <- input[[paste0(enc, "_RegionChoice")]]
         if (length(nm) == 1 && nm %in% names(saved))
             apply_sel(.splitIDs(saved[[nm]]))
-    }, ignoreInit = TRUE)
-
-    shiny::observeEvent(input[[paste0(enc, "_ImportRegions")]], {
-        f <- input[[paste0(enc, "_ImportRegions")]]
-        res <- .importRegions(pObjects$memory[[enc]]@SavedRegions,
-                                f$datapath, se)
-        if (!is.null(res$error)) {
-            shiny::showNotification(res$error, type = "error")
-            return()
-        }
-        pObjects$memory[[enc]]@SavedRegions <- res$regions
-        .regionsChanged(enc, session, pObjects, rObjects)
-        shiny::showNotification(res$message, type = "message")
     }, ignoreInit = TRUE)
 
     shiny::observeEvent(input[[paste0(enc, "_DeleteRegion")]], {
@@ -677,13 +665,14 @@ SpatialMapPanel <- function(...) new("SpatialMapPanel", ...)
 # Regions read from a CSV, checked against the dataset, added to the saved
 # ones (a region of the same name is replaced).
 .importRegions <- function(saved, file, se) {
-    warn <- NULL
+    got <- new.env(parent = emptyenv())
     new <- tryCatch(withCallingHandlers(
         .checkRegions(.readRegionsCSV(file), se),
         warning = function(w) {
-            warn <<- conditionMessage(w)
+            got$warn <- conditionMessage(w)
             invokeRestart("muffleWarning")
         }), error = function(e) e)
+    warn <- got$warn
     if (inherits(new, "error")) return(list(error = conditionMessage(new)))
     if (!length(new))
         return(list(error = "No region of this dataset in the file."))
@@ -692,4 +681,21 @@ SpatialMapPanel <- function(...) new("SpatialMapPanel", ...)
     list(regions = saved, message = paste(c(sprintf("%d region%s imported.",
         length(new), if (length(new) > 1) "s" else ""), warn),
         collapse = " "))
+}
+
+# Import of a regions CSV (Saved regions > Import...).
+.importRegionObserver <- function(enc, se, input, session, pObjects,
+                                    rObjects) {
+    shiny::observeEvent(input[[paste0(enc, "_ImportRegions")]], {
+        f <- input[[paste0(enc, "_ImportRegions")]]
+        res <- .importRegions(pObjects$memory[[enc]]@SavedRegions,
+                                f$datapath, se)
+        if (!is.null(res$error)) {
+            shiny::showNotification(res$error, type = "error")
+            return()
+        }
+        pObjects$memory[[enc]]@SavedRegions <- res$regions
+        .regionsChanged(enc, session, pObjects, rObjects)
+        shiny::showNotification(res$message, type = "message")
+    }, ignoreInit = TRUE)
 }

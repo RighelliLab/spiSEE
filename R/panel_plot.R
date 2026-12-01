@@ -173,7 +173,6 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
     if (identical(colorby, "fov") && "fov" %in% colnames(colData(se)))
         return(.plotFOVOverview(se))
     label <- colorby
-    pal_col <- paste0(label, "_colors")
     if (!colorby %in% colnames(colData(se)) && colorby %in% rownames(se))
         colData(se)[[colorby]] <-
             as.numeric(SingleCellExperiment::logcounts(se)[colorby, ])
@@ -184,28 +183,8 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         colorby <- ".colour_by"
     }
 
-    args <- list(se, colourBy = colorby)
-    # Stored label colours (CosMx: SingleR_label_colors) are reused when
-    # present.
-    if (pal_col %in% colnames(colData(se))) {
-        map <- unique(data.frame(l = as.character(colData(se)[[colorby]]),
-            c = as.character(colData(se)[[pal_col]])))
-        args$palette <- .applyUserColours(stats::setNames(map$c, map$l), se,
-                                            label)
-    } else if (!is.null(full_pal)) args$palette <- full_pal
-    if (length(x@Highlight) && is.factor(colData(se)[[colorby]])) {
-        hv <- .applyHighlight(colData(se)[[colorby]], x@Highlight)
-        if (!is.null(hv)) {
-            pal <- if (!is.null(args$palette)) args$palette else full_pal
-            colData(se)[[colorby]] <- hv
-            args$palette <- c(pal[intersect(levels(hv), names(pal))],
-                stats::setNames("grey85", .HIGHLIGHT_OTHER))
-            args[[1]] <- se
-        }
-    }
-    # as the CosMx panels always did
-    if (.selectionUnit(se) == "fov") args["sampleId"] <- list(NULL)
-
+    pp <- .plotPalette(x, se, colorby, label, full_pal)
+    se <- pp$se
     # Without a "polygons" column there is nothing to draw: say so rather
     # than hang the panel silently.
     if (isTRUE(x@UsePolygons) && !"polygons" %in% colnames(colData(se)))
@@ -213,31 +192,55 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
             "No cell polygons loaded for this dataset:",
             "untick 'Draw cell polygons'")))
     note <- .polygonNote(se, x@UsePolygons)
-    if (.drawPolygons(se, x@UsePolygons)) {
-        p <- .polygonPlot(se, colorby, args$palette) +
-            ggplot2::labs(fill = label)
-    } else {
-        # plotCentroids() takes the name of a colour column as 'palette', not
-        # colours: the category colours are applied here instead.
-        pal <- args$palette
-        args$palette <- NULL
-        # spiSEE draws its own scale bar (.spatialFrame)
-        p <- do.call(SpaceTrooper::plotCentroids,
-            c(args, size = x@PointSize, .noScaleBar(
-                SpaceTrooper::plotCentroids)))
-        if (!is.null(pal) && is.factor(colData(se)[[colorby]])) {
-            p$scales$scales <- Filter(function(s)
-                !"colour" %in% s$aesthetics, p$scales$scales)
-            p <- p + ggplot2::scale_colour_manual(values = pal,
-                na.value = "grey85", drop = TRUE)
-        }
-        if (!identical(label, colorby)) p <- p + ggplot2::labs(colour = label,
-            fill = label)
-        p <- .rasterisePoints(p, ncol(se))
-    }
+    p <- if (.drawPolygons(se, x@UsePolygons))
+        .polygonPlot(se, colorby, pp$palette) + ggplot2::labs(fill = label)
+    else .centroidPlot(se, colorby, label, pp$palette, x@PointSize)
     p <- .spatialFrame(p, se, full)
     .addCaption(.compactLegend(p, colData(se)[[colorby]]), note)
 })
+
+# The category colours of a spatial plot: stored label colours (CosMx:
+# SingleR_label_colors) when present, else the whole dataset's palette;
+# with Highlight, the other categories in grey. Returns the (recoded) se
+# and the palette.
+.plotPalette <- function(x, se, colorby, label, full_pal) {
+    pal_col <- paste0(label, "_colors")
+    pal <- full_pal
+    if (pal_col %in% colnames(colData(se))) {
+        map <- unique(data.frame(l = as.character(colData(se)[[colorby]]),
+            c = as.character(colData(se)[[pal_col]])))
+        pal <- .applyUserColours(stats::setNames(map$c, map$l), se, label)
+    }
+    if (length(x@Highlight) && is.factor(colData(se)[[colorby]])) {
+        hv <- .applyHighlight(colData(se)[[colorby]], x@Highlight)
+        if (!is.null(hv)) {
+            colData(se)[[colorby]] <- hv
+            pal <- c(pal[intersect(levels(hv), names(pal))],
+                stats::setNames("grey85", .HIGHLIGHT_OTHER))
+        }
+    }
+    list(se = se, palette = pal)
+}
+
+# Cell centroids with SpaceTrooper. plotCentroids() takes the name of a
+# colour column as 'palette', not colours: the category colours are applied
+# here instead; spiSEE draws its own scale bar (.spatialFrame).
+.centroidPlot <- function(se, colorby, label, pal, size) {
+    args <- list(se, colourBy = colorby, size = size)
+    # as the CosMx panels always did
+    if (.selectionUnit(se) == "fov") args["sampleId"] <- list(NULL)
+    p <- do.call(SpaceTrooper::plotCentroids,
+        c(args, .noScaleBar(SpaceTrooper::plotCentroids)))
+    if (!is.null(pal) && is.factor(colData(se)[[colorby]])) {
+        p$scales$scales <- Filter(function(s)
+            !"colour" %in% s$aesthetics, p$scales$scales)
+        p <- p + ggplot2::scale_colour_manual(values = pal,
+            na.value = "grey85", drop = TRUE)
+    }
+    if (!identical(label, colorby)) p <- p + ggplot2::labs(colour = label,
+        fill = label)
+    .rasterisePoints(p, ncol(se))
+}
 
 # A side legend squeezes the tissue to a thumbnail in a 4-column panel:
 # the legend goes under the plot, with small keys, in up to 3 columns.

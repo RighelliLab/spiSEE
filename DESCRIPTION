@@ -68,6 +68,7 @@ Suggests:
     BiocStyle,
     ggrastr,
     knitr,
+    ragg,
     rmarkdown,
     scuttle,
     svglite,
