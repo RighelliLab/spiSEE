@@ -170,9 +170,15 @@ NULL
         else sprintf("Lcross(r) - r: %s to %s", chosen[1], chosen[2])
     p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$r))
     if (isTRUE(envelope))
+        # The band is thin next to a strongly clustered curve: its edges
+        # are drawn as lines so it stays visible.
         p <- p + ggplot2::geom_ribbon(ggplot2::aes(ymin = .data$lo,
                                                     ymax = .data$hi),
-                                        fill = "grey80")
+                                        fill = "grey75", alpha = 0.7) +
+            ggplot2::geom_line(ggplot2::aes(y = .data$lo), colour = "grey30",
+                                linewidth = 0.4) +
+            ggplot2::geom_line(ggplot2::aes(y = .data$hi), colour = "grey30",
+                                linewidth = 0.4)
     p + ggplot2::geom_hline(yintercept = 0, linetype = "dashed",
                             colour = "grey40") +
         ggplot2::geom_line(ggplot2::aes(y = .data$obs), colour = "#B3261E",
@@ -184,8 +190,10 @@ NULL
                 "Above 0: more", if (n_needed == 1L) "clustered" else
                     "neighbours of the second type around the first",
                 "than at random; below 0: fewer. Dashed: complete spatial",
-                "randomness.", if (isTRUE(envelope)) paste("Grey: range of",
-                    "39 random simulations (pointwise, about 5%).")),
+                "randomness.", if (isTRUE(envelope)) sprintf(paste(
+                    "Grey band: range of 39 random simulations (pointwise,",
+                    "about 5%%), at most %s %s wide."),
+                    format(signif(max(d$hi - d$lo, na.rm = TRUE), 2)), unit)),
                 60), collapse = "\n")) +
         ggplot2::theme_minimal(base_size = 13) +
         ggplot2::theme(plot.caption = ggplot2::element_text(size = 9,
