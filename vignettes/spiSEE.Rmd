@@ -195,7 +195,8 @@ panels <- data.frame(
                 "plot or violins)")),
     `Main parameters` = c(
         "saved regions (`SavedRegions`)",
-        "`ColorBy`, `Highlight`, `UsePolygons`, `PointSize`",
+        paste("`ColorBy`, `Highlight`, `UsePolygons`, `PointSize`,",
+                "`ShowRegions`, `RegionFill`"),
         "`Metric`, `UseFences`",
         "`ColorBy`", "—", "`PlotType`, `Genes`, `LabelCol`, `K`, `Alpha`",
         "`TopN`, `K`, `LinkedPanel`",
@@ -273,6 +274,32 @@ as the Moran's I ranks of the spatially variable genes in every region.
 
 ```{r regions, eval = FALSE}
 app <- spiSEE(spe, regions = list(left = c("1", "2"), right = c("3", "4")))
+```
+
+### Showing saved regions on the tissue
+
+*Outline saved regions* in the *Spatial Plot* panel draws the outline of
+each chosen region over the cells, one colour per region, with a legend
+"Region"; *Light fill inside the outlines* shades them. The outline is a
+concave hull around the region's cells, in the coordinates of the plotted
+cells, and a region in separate parts gets one outline per part. Regions
+are only displayed here; they are saved and deleted on the map. The
+chosen regions and their ids are part of the panel's settings (iSEE's
+*Display panel settings*), so a figure with regions can be rebuilt from
+the exported code:
+
+```{r show-regions, eval = FALSE}
+app <- spiSEE(spe,
+    regions = list(left = c("1", "2"), right = c("3", "4")),
+    initial = list(SpatialMapPanel(),
+        SpatialPlotPanel(ColorBy = "cell_type",
+            ShowRegions = c("left", "right"))))
+```
+
+```{r show-regions-fig, echo = FALSE, out.width = "70%"}
+#| fig.cap = paste("Two regions saved on the overview map (lasso, then",
+#|     "Save region), outlined on the spatial plot (Xenium example).")
+knitr::include_graphics("figures/xenium_regions_outlined.jpg")
 ```
 
 The download button of iSEE exports each spiSEE panel: plots as PDF, and

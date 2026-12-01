@@ -588,6 +588,7 @@ setMethod(".createObservers", "SpatialMapPanel",
     for (target in names(pObjects$memory)[is_expr])
         .updateExpressionRegions(session, target, saved,
                                     pObjects$memory[[target]])
+    .regionsChangedPlots(session, pObjects, rObjects, saved)
     invisible(NULL)
 }
 

@@ -35,6 +35,8 @@ SpatialPlotPanel(
   UsePolygons = NA,
   PointSize = 0.5,
   Highlight = character(0),
+  ShowRegions = character(0),
+  RegionFill = FALSE,
   ...
 )
 }
@@ -45,7 +47,11 @@ SpatialPlotPanel(
 
 \item{select_info}{A list of selection information, passed by iSEE.}
 
-\item{...}{Other slots, e.g. \code{Selection}.}
+\item{...}{Other slots, e.g. \code{Selection}; \code{RegionIds}: a named
+character vector (region name = comma-separated FOV or cell ids) with
+the ids of the shown regions. In the app it is copied from the map's
+saved regions; give it to draw regions without a map (as in the code
+exported by the app).}
 
 \item{all_memory, all_contents}{iSEE's full panel-state list and the
 current selection contents of every panel, passed to
@@ -70,6 +76,14 @@ Untick it in the app for faster drawing of very large regions.}
 
 \item{Highlight}{Categories of \code{ColorBy} to show in colour; the other
 cells are drawn in grey ("Other"). Empty = all categories in colour.}
+
+\item{ShowRegions}{Names of saved regions (see \code{\link[=SpatialMapPanel]{SpatialMapPanel()}}) to
+outline on the plot, one colour per region, with a legend "Region".
+The outline is the concave hull of the region's cells, drawn where the
+region overlaps the plotted cells. Display only: regions are saved and
+deleted on the map.}
+
+\item{RegionFill}{Fill the outlined regions lightly (alpha 0.15).}
 }
 \value{
 A \code{SpatialPlotPanel} object.
@@ -83,6 +97,9 @@ changes.
 }
 \examples{
 SpatialPlotPanel(ColorBy = "total")
+# outline two saved regions (their ids as on the map)
+SpatialPlotPanel(ShowRegions = c("left", "right"),
+    RegionIds = c(left = "1,2", right = "3,4"))
 }
 \seealso{
 \code{\link[=plotSpatialCells]{plotSpatialCells()}} for the same plot outside the app.

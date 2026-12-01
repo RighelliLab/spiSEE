@@ -47,7 +47,22 @@ setMethod("initialize", "SpatialPlotPanel", function(.Object, ...) {
     # NA: .refineParameters() sets TRUE when the data have polygons.
     if (length(.Object@UsePolygons) == 0) .Object@UsePolygons <- NA
     if (length(.Object@PointSize)   == 0) .Object@PointSize   <- 0.5
+    if (length(.Object@RegionFill)  == 0) .Object@RegionFill  <- FALSE
+    if (length(.Object@RegionIds)   == 0)
+        .Object@RegionIds <- stats::setNames(character(0), character(0))
     .Object
+})
+
+setValidity("SpatialPlotPanel", function(object) {
+    ids <- object@RegionIds
+    msg <- c(
+        if (anyNA(object@ShowRegions) || anyDuplicated(object@ShowRegions))
+            "'ShowRegions' must be distinct region names",
+        if (length(object@RegionFill) != 1 || is.na(object@RegionFill))
+            "'RegionFill' must be TRUE or FALSE",
+        if (length(ids) && (is.null(names(ids)) || any(!nzchar(names(ids)))))
+            "'RegionIds' must be named by region")
+    if (length(msg)) msg else TRUE
 })
 
 # Categories shown in colour; the others become "Other" (grey). Only values
@@ -155,6 +170,13 @@ setMethod(".defineInterface", "SpatialPlotPanel", function(x, se, select_info) {
         shiny::sliderInput(paste0(enc, "_PointSize"), "Point size:", min = 0.1,
                             max = 3,
             value = x@PointSize, step = 0.1),
+        # choices: the saved regions, filled in .createObservers
+        shiny::selectizeInput(paste0(enc, "_ShowRegions"),
+            "Outline saved regions:",
+            choices = unique(c(x@ShowRegions, names(x@RegionIds))),
+            selected = x@ShowRegions, multiple = TRUE),
+        shiny::checkboxInput(paste0(enc, "_RegionFill"),
+            "Light fill inside the outlines", value = isTRUE(x@RegionFill)),
         .selectionHelp(se)
     ))
 })
@@ -196,7 +218,9 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
         .polygonPlot(se, colorby, pp$palette) + ggplot2::labs(fill = label)
     else .centroidPlot(se, colorby, label, pp$palette, x@PointSize)
     p <- .spatialFrame(p, se, full)
-    .addCaption(.compactLegend(p, colData(se)[[colorby]]), note)
+    p <- .compactLegend(p, colData(se)[[colorby]])
+    shown <- x@RegionIds[intersect(x@ShowRegions, names(x@RegionIds))]
+    .addCaption(.addRegionOutlines(p, se, shown, x@RegionFill), note)
 })
 
 # The category colours of a spatial plot: stored label colours (CosMx:
@@ -273,7 +297,8 @@ setMethod(".generateOutput", "SpatialPlotPanel", function(x, se, ...) {
 setMethod(".renderOutput", "SpatialPlotPanel",
             function(x, se, output, pObjects, rObjects) {
     .renderCachedSpatialPlot(x, se, output, pObjects, rObjects,
-        c("ColorBy", "UsePolygons", "PointSize", "Selection", "Highlight"))
+        c("ColorBy", "UsePolygons", "PointSize", "Selection", "Highlight",
+            "ShowRegions", "RegionIds", "RegionFill"))
 })
 
 #' @rdname SpatialPlotPanel
@@ -291,6 +316,14 @@ setMethod(".createObservers", "SpatialPlotPanel",
                     cast = as.numeric)
     .slotObserver(enc, "Highlight", input, pObjects, rObjects,
                     cast = as.character, multiple = TRUE)
+    .slotObserver(enc, "RegionFill", input, pObjects, rObjects,
+                    cast = as.logical)
+    # Regions saved on the map (or given at launch): their ids now.
+    saved <- .savedRegions(pObjects)
+    pObjects$memory[[enc]] <- .syncShownRegions(pObjects$memory[[enc]],
+                                                saved, strict = FALSE)
+    .updateShowRegions(session, enc, saved, pObjects$memory[[enc]])
+    .showRegionsObserver(enc, input, pObjects, rObjects)
     # Another colour column: its own categories to highlight.
     shiny::observeEvent(input[[paste0(enc, "_ColorBy")]], {
         cb <- .castColorBy(input[[paste0(enc, "_ColorBy")]])
@@ -319,16 +352,33 @@ setMethod(".createObservers", "SpatialPlotPanel",
 #' @param PointSize Centroid size.
 #' @param Highlight Categories of `ColorBy` to show in colour; the other
 #'   cells are drawn in grey ("Other"). Empty = all categories in colour.
-#' @param ... Other slots, e.g. `Selection`.
+#' @param ShowRegions Names of saved regions (see [SpatialMapPanel()]) to
+#'   outline on the plot, one colour per region, with a legend "Region".
+#'   The outline is the concave hull of the region's cells, drawn where the
+#'   region overlaps the plotted cells. Display only: regions are saved and
+#'   deleted on the map.
+#' @param RegionFill Fill the outlined regions lightly (alpha 0.15).
+#' @param ... Other slots, e.g. `Selection`; `RegionIds`: a named
+#'   character vector (region name = comma-separated FOV or cell ids) with
+#'   the ids of the shown regions. In the app it is copied from the map's
+#'   saved regions; give it to draw regions without a map (as in the code
+#'   exported by the app).
 #' @return A `SpatialPlotPanel` object.
 #' @seealso [plotSpatialCells()] for the same plot outside the app.
 #' @examples
 #' SpatialPlotPanel(ColorBy = "total")
+#' # outline two saved regions (their ids as on the map)
+#' SpatialPlotPanel(ShowRegions = c("left", "right"),
+#'     RegionIds = c(left = "1,2", right = "3,4"))
 #' @export
 SpatialPlotPanel <- function(ColorBy = "", UsePolygons = NA, PointSize = 0.5,
-                            Highlight = character(0), ...)
+                            Highlight = character(0),
+                            ShowRegions = character(0), RegionFill = FALSE,
+                            ...)
     new("SpatialPlotPanel", ColorBy = ColorBy, UsePolygons = UsePolygons,
-        PointSize = PointSize, Highlight = as.character(Highlight), ...)
+        PointSize = PointSize, Highlight = as.character(Highlight),
+        ShowRegions = as.character(ShowRegions), RegionFill = RegionFill,
+        ...)
 
 # FOVZoomPanel - SpaceTrooper zoom on the selected FOVs (tile platforms).
 

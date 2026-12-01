@@ -56,8 +56,12 @@ setClass("SpatialMapPanel", contains = "Panel",
 #' @rdname SpatialPlotPanel
 #' @export
 setClass("SpatialPlotPanel", contains = "SpatialPanelBase",
+    # ShowRegions: saved regions outlined on the plot; RegionIds: their ids
+    # (name = region), copied from the map so the panel draws them alone.
     slots = c(ColorBy = "character", UsePolygons = "logical",
-                PointSize = "numeric", Highlight = "character"))
+                PointSize = "numeric", Highlight = "character",
+                ShowRegions = "character", RegionFill = "logical",
+                RegionIds = "character"))
 
 #' @inheritParams SpatialMapPanel
 #' @rdname FOVZoomPanel

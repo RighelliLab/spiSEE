@@ -1,6 +1,6 @@
 Package: spiSEE
 Title: Interactive Exploration of Cell-Resolution Spatial Transcriptomics with iSEE
-Version: 0.99.5
+Version: 0.99.6
 Authors@R:
     c(person("Emile", "Danvin", email = "emile.danvin@gmail.com",
         role = c("aut", "cre"),
@@ -47,6 +47,7 @@ Imports:
     igraph,
     scater,
     ggplot2,
+    ggnewscale,
     pheatmap,
     pals,
     plotly,

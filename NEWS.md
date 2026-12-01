@@ -1,3 +1,12 @@
+# spiSEE 0.99.6
+
+* Saved regions can be outlined on the Spatial Plot panel
+    (`ShowRegions`, optional light fill `RegionFill`): one colour per
+    region, legend "Region", a concave hull around each region's cells (one
+    outline per separate part). The chosen regions and their ids are part
+    of the panel settings, so the figure can be rebuilt from iSEE's
+    exported code.
+
 # spiSEE 0.99.5
 
 * Saved regions: a selection applied on the overview map can be saved
