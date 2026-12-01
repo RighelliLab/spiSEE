@@ -186,3 +186,14 @@ test_that("niche names skip rare types and differ from each other", {
     desc <- sub("^N[0-9]+: ", "", nm)
     expect_false(any(duplicated(desc)))
 })
+
+test_that("a banner says when the niches shown are not the selection's", {
+    expect_null(.nicheBanner("", "", FALSE))
+    b <- .nicheBanner("1,2", "", FALSE)
+    expect_match(as.character(b), "Whole section shown")
+    expect_null(.nicheBanner("1,2", "2,1", TRUE))
+    expect_match(as.character(.nicheBanner("1,3", "1,2", TRUE)),
+                    "last Compute")
+    out <- .defineOutput(SpatialNichePanel(PanelId = 1L))
+    expect_match(as.character(out), "SpatialNichePanel1_banner")
+})

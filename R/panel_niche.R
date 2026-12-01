@@ -157,7 +157,8 @@ setMethod(".panelColor", "SpatialNichePanel", function(x) "#7B2CBF")
 #' @rdname SpatialNichePanel
 #' @export
 setMethod(".defineOutput", "SpatialNichePanel", function(x)
-    .withBusy(shiny::plotOutput(.getEncodedName(x), height = "600px")))
+    shiny::tagList(shiny::uiOutput(paste0(.getEncodedName(x), "_banner")),
+        .withBusy(shiny::plotOutput(.getEncodedName(x), height = "600px"))))
 
 #' @rdname SpatialNichePanel
 #' @export
@@ -349,6 +350,18 @@ setMethod(".renderOutput", "SpatialNichePanel",
     fp <- .fingerprintOf(se)
     ver <- as.character(utils::packageVersion("spiSEE"))
     last <- new.env()   # results of the last Compute, reused across plot types
+    # A banner when what is shown is not the current selection.
+    output[[paste0(plot_name, "_banner")]] <- shiny::renderUI({
+        rObjects[[.updateName(plot_name)]]
+        rObjects$modified
+        pn <- pObjects$memory[[plot_name]]
+        if (is.null(pn)) return(NULL)
+        trig <- pn@ComputeTrigger
+        shown <- if (!nzchar(trig)) "" else get0(trig,
+            envir = .nicheSnapshots(pObjects), inherits = FALSE,
+            ifnotfound = pn)@Selection
+        .nicheBanner(pn@Selection, shown, nzchar(trig))
+    })
     output[[plot_name]] <- shiny::renderCachedPlot({
         key()
         x <- .keyPanel(key)
@@ -463,3 +476,16 @@ SpatialNichePanel <- function(PlotType = "niche_map", LabelCol = NA_character_,
         K = as.integer(K), NNiches = as.integer(NNiches),
         Lambda = as.numeric(Lambda),
         UsePolygons = UsePolygons, ...)
+
+# Banner text when the niches shown are not those of the current selection:
+# the whole-section result, or a Compute made on another selection.
+.nicheBanner <- function(current, shown, computed) {
+    cur <- sort(.splitIDs(current))
+    if (!length(cur) || identical(cur, sort(.splitIDs(shown)))) return(NULL)
+    msg <- if (!computed)
+        "Whole section shown; press Compute for this region."
+    else paste("Shown: the result of the last Compute; press Compute for",
+                "the current selection.")
+    shiny::div(class = "alert alert-warning", role = "status",
+                style = "padding:6px 10px; margin-bottom:6px;", msg)
+}
