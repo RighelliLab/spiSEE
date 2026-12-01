@@ -125,7 +125,7 @@ setMethod(".defineInterface", "RegionComparePanel",
         shiny::actionButton(paste0(enc, "_SnapshotB"),
             "Current selection \u2192 Compared with", class = "btn-sm"),
         shiny::selectInput(paste0(enc, "_Statistic"), "Statistic:",
-                            choices = .COMPARE_STATS, selected = x@Statistic),
+                            choices = .compareStats(se), selected = x@Statistic),
         shiny::selectInput(paste0(enc, "_LabelCol"), "Cell-type column:",
                             choices = labs, selected = lab),
         shiny::selectizeInput(paste0(enc, "_FocusType"),
@@ -170,8 +170,17 @@ setMethod(".generateOutput", "RegionComparePanel", function(x, se, ...) {
 setMethod(".refineParameters", "RegionComparePanel", function(x, se) {
     x <- callNextMethod()
     if (is.null(x)) return(x)
+    # no cell-type annotation (QC data): a gene-based statistic
+    if (!x@Statistic %in% .compareStats(se)) x@Statistic <- "markers"
     .keyComputeTrigger(x)
 })
+
+# The statistics offered: the cell-type ones only when the data have a
+# cell-type annotation (not only QC flags).
+.compareStats <- function(se) {
+    if (!is.na(.defaultLabelCol(se))) return(.COMPARE_STATS)
+    .COMPARE_STATS[!.COMPARE_STATS %in% c("composition", "cooccurrence")]
+}
 
 #' @rdname RegionComparePanel
 #' @export

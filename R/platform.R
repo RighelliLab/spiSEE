@@ -118,8 +118,19 @@ getPlatform <- function(spe) {
                     c("niche", "spatial_domain", "expr_cluster", "fov",
                         "FOV", "cell_ID", "cellID", "cell_id"))
     cd <- colData(se)
-    cand <- cand[!vapply(cand, function(nm) is.logical(cd[[nm]]), logical(1))]
+    cand <- cand[!vapply(cand, function(nm) .isFlagColumn(cd[[nm]], nm),
+                            logical(1))]
     if (length(cand)) cand[1] else NA_character_
+}
+
+# QC flags are not cell types: logical columns, outlier columns, and
+# columns whose values are only flag words (HIGH/LOW/NO, TRUE/FALSE...).
+.isFlagColumn <- function(v, name) {
+    if (is.logical(v) || grepl("outlier|^low_|^keep$", name,
+                                ignore.case = TRUE)) return(TRUE)
+    vals <- toupper(unique(as.character(stats::na.omit(v))))
+    length(vals) > 0 && all(vals %in% c("HIGH", "LOW", "NO", "YES", "TRUE",
+                                        "FALSE", "PASS", "FAIL", "KEEP"))
 }
 
 # Genes ordered for menus: precomputed ranking if present, else alphabetical.

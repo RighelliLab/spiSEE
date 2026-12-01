@@ -52,15 +52,35 @@ setMethod(".generateOutput", "SpatialQCPanel", function(x, se, ...) {
         fence_col
     se <- .subsetBySelection(se, x@Selection)
     if (ncol(se) == 0) return(.notAvailablePlot("No cells in this selection"))
-    p <- SpaceTrooper::plotMetricHist(se, metric = metric, useFences = fences) +
+    p <- SpaceTrooper::plotMetricHist(se, metric = metric) +
         ggplot2::labs(title = .prettyMetric(metric), x = .prettyMetric(metric))
     if (is.null(fences)) return(p)
-    # SpaceTrooper names the legend after the internal column
-    # ("Fences transcript_counts_outlier_mc") and shows no counts.
+    # The fences are drawn here: SpaceTrooper names the legend after the
+    # internal column, shows no counts, and draws a negative lower fence
+    # for metrics that cannot be negative.
     flagged <- .isFlagged(colData(se)[[fences]])
-    p + ggplot2::labs(colour = "Outlier fences (medcouple)",
-        subtitle = .flaggedText(flagged))
+    f <- .fenceValues(colData(se)[[fences]], colData(se)[[metric]])
+    if (is.null(f)) return(p + ggplot2::labs(subtitle = .flaggedText(flagged)))
+    lab <- sprintf("%s: %s", names(f), format(signif(f, 4), trim = TRUE))
+    p + ggplot2::geom_vline(data = data.frame(x = unname(f), fence = lab),
+            ggplot2::aes(xintercept = .data$x, colour = .data$fence),
+            linewidth = 0.6, inherit.aes = FALSE) +
+        ggplot2::scale_colour_manual(values = stats::setNames(
+            c("#7B2CBF", "#E63946"), lab)) +
+        ggplot2::labs(colour = "Outlier fences (medcouple)",
+                        subtitle = .flaggedText(flagged))
 })
+
+# The medcouple fences stored by SpaceTrooper (attribute "thresholds"); the
+# lower one is clamped at 0 for a metric that is never negative (counts,
+# areas). NULL when there are none.
+.fenceValues <- function(flag, values) {
+    th <- attr(flag, "thresholds")
+    if (is.null(th) || length(th) != 2) return(NULL)
+    th <- stats::setNames(as.numeric(th), c("lower", "higher"))
+    if (all(values >= 0, na.rm = TRUE)) th[["lower"]] <- max(th[["lower"]], 0)
+    th
+}
 
 # "transcript_counts" -> "Transcript counts"; "nCount_RNA" stays as is.
 .prettyMetric <- function(m) {

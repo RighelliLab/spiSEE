@@ -78,12 +78,25 @@ NULL
 
 # Name each cluster after its two most over-represented labels, so the
 # legend reads "N3: Astro/Oligo" instead of "3".
-.labelClusters <- function(cl, labels, prefix = "N") {
+.labelClusters <- function(cl, labels, prefix = "N", min_share = 0.05) {
     enr <- .log2Enrichment(cl, labels)
-    tops <- apply(enr, 1, function(r) {
-        top <- names(sort(r, decreasing = TRUE))
-        paste(top[seq_len(min(2, length(r)))], collapse = "/")
+    keep <- !is.na(cl) & !is.na(labels)
+    share <- prop.table(table(as.character(cl[keep]),
+                                as.character(labels[keep])), 1)
+    share <- share[rownames(enr), colnames(enr), drop = FALSE]
+    # Most enriched types among those making up >= min_share of the niche:
+    # a rare type (0.3% of the cells) is enriched everywhere it occurs and
+    # would otherwise name niches it barely belongs to.
+    ranked <- lapply(rownames(enr), function(i) {
+        ok <- share[i, ] >= min_share
+        if (!any(ok)) ok <- share[i, ] == max(share[i, ])
+        tp <- colnames(enr)[ok]
+        tp[order(enr[i, ok], decreasing = TRUE)]
     })
+    name_of <- function(n) vapply(ranked, function(t)
+        paste(t[seq_len(min(n, length(t)))], collapse = "/"), character(1))
+    tops <- name_of(2)
+    tops <- .distinctNames(tops, name_of(3), share, min_share)
     ids <- paste0(prefix, rownames(enr))
     stats::setNames(paste0(ids, ": ", tops), rownames(enr))
 }
@@ -321,4 +334,27 @@ computeSpatialDomains <- function(spe, k_spatial = 20L, lambda = 0.2,
         k_spatial = k_spatial, lambda = lambda, k_graph = k_graph,
         resolution = resolution)
     spe
+}
+
+# Niches sharing a name get a third type; those still alike get the type
+# that sets each apart from the others of its group (", more X").
+.distinctNames <- function(two, three, share, min_share) {
+    dup <- two %in% two[duplicated(two)]
+    two[dup] <- three[dup]
+    for (nm in unique(two[duplicated(two)])) {
+        grp <- which(two == nm)
+        for (i in grp) {
+            others <- colMeans(share[grp[grp != i], , drop = FALSE])
+            gap <- share[i, ] - others
+            gap[share[i, ] < min_share] <- -Inf
+            # "more X" names the type this niche has most above its twins,
+            # or "less X" the one it has least of
+            more <- which.max(gap)
+            two[i] <- if (is.finite(gap[more]) && gap[more] > 0)
+                sprintf("%s, more %s", nm, colnames(share)[more])
+            else sprintf("%s, less %s", nm,
+                        colnames(share)[which.min(share[i, ] - others)])
+        }
+    }
+    two
 }

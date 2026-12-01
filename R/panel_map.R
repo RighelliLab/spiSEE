@@ -497,9 +497,13 @@ setMethod(".createObservers", "SpatialMapPanel",
                                     apply_sel) {
     shiny::observeEvent(input[[paste0(enc, "_SaveRegion")]], {
         mem <- pObjects$memory[[enc]]
+        # A name already used needs a second press of Save region.
+        confirm_key <- paste0(enc, "_confirm")
         res <- .addSavedRegion(mem@SavedRegions,
                                 input[[paste0(enc, "_RegionName")]],
-                                mem@CommittedIDs)
+                                mem@CommittedIDs,
+                                confirmed = pObjects[[confirm_key]])
+        pObjects[[confirm_key]] <- res$ask
         if (!is.null(res$error)) {
             shiny::showNotification(res$error, type = "warning")
             return()
@@ -530,7 +534,9 @@ setMethod(".createObservers", "SpatialMapPanel",
 }
 
 # New saved-region vector, or an error message for the user.
-.addSavedRegion <- function(saved, name, ids) {
+# `confirmed`: a name the user was warned about and saves again, which may
+# then replace the region of that name.
+.addSavedRegion <- function(saved, name, ids, confirmed = NULL) {
     if (!nzchar(ids))
         return(list(error = paste("Validate a selection on the map first,",
                                     "then save it.")))
@@ -541,6 +547,9 @@ setMethod(".createObservers", "SpatialMapPanel",
     if (name %in% c(.REGION_CURRENT, .REGION_WHOLE))
         return(list(error = sprintf("'%s' is a reserved name.", name)))
     if (!length(saved)) saved <- stats::setNames(character(0), character(0))
+    if (name %in% names(saved) && !identical(confirmed, name))
+        return(list(ask = name, error = sprintf(paste("A region '%s'",
+            "exists: press Save region again to replace it."), name)))
     saved[[name]] <- ids
     list(regions = saved, name = name)
 }

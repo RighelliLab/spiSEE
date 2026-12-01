@@ -173,3 +173,16 @@ test_that("niche and graph functions check their arguments", {
     expect_error(buildSpatialGraph(spe, k = -1), "'k'")
     expect_error(computeSpatialDomains(spe, lambda = 2), "lambda")
 })
+
+test_that("niche names skip rare types and differ from each other", {
+    cl <- rep(c("1", "2", "3"), each = 100)
+    lab <- c(rep(c("A", "B", "C"), c(60, 39, 1)),
+                rep(c("A", "B", "D"), c(60, 30, 10)),
+                rep(c("A", "B", "E"), c(55, 35, 10)))
+    nm <- .labelClusters(cl, lab)
+    # C (1% of niche 1) does not name it, although enriched there
+    expect_false(grepl("C", nm[["1"]]))
+    # niches 2 and 3 would both be "A/B"-like: names stay distinct
+    desc <- sub("^N[0-9]+: ", "", nm)
+    expect_false(any(duplicated(desc)))
+})

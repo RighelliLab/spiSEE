@@ -6,9 +6,13 @@ test_that("regions are saved under a name, with checks", {
     expect_identical(r$name, "core")
     r2 <- .addSavedRegion(r$regions, "", "3")
     expect_identical(names(r2$regions), c("core", "Region 2"))
-    # same name: replaced
-    r3 <- .addSavedRegion(r2$regions, "core", "4")
+    # same name: a warning first, replaced on the second save
+    w <- .addSavedRegion(r2$regions, "core", "4")
+    expect_match(w$error, "press Save region again")
+    expect_identical(w$ask, "core")
+    r3 <- .addSavedRegion(r2$regions, "core", "4", confirmed = w$ask)
     expect_identical(unname(r3$regions[["core"]]), "4")
+    expect_null(r3$ask)
     expect_match(.addSavedRegion(r$regions, "x", "")$error, "Validate")
     expect_match(.addSavedRegion(r$regions, "Whole section", "1")$error,
                     "reserved")
@@ -276,4 +280,17 @@ test_that("the marker table is shown with the region names", {
     expect_true(all(c("Mean core", "Mean rest", "% core",
                         "Difference in %") %in% names(dt$x$data)))
     expect_false("FDR" %in% names(dt$x$data))
+})
+
+test_that("QC flags are not used as cell types", {
+    spe <- .makeTestVisiumHDSPE(n_cells = 60)
+    for (nm in c("Level1", "Level0")) colData(spe)[[nm]] <- NULL
+    spe$total_outlier_mc <- sample(c("HIGH", "NO"), ncol(spe), TRUE)
+    spe$qc_flag <- sample(c("PASS", "FAIL"), ncol(spe), TRUE)
+    expect_true(is.na(.defaultLabelCol(spe)))
+    expect_false("composition" %in% .compareStats(spe))
+    x <- .refineParameters(RegionComparePanel(Statistic = "composition"), spe)
+    expect_identical(x@Statistic, "markers")
+    spe$cell_type <- sample(c("A", "B"), ncol(spe), TRUE)
+    expect_identical(.defaultLabelCol(spe), "cell_type")
 })

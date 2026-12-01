@@ -583,3 +583,20 @@ test_that("per-FOV summary: readable with few and with many FOVs", {
     expect_identical(.withScale("total", stats::median(v), spe),
                         "total (linear)")
 })
+
+test_that("the lower outlier fence is clamped at 0 for counts", {
+    flag <- structure(c(FALSE, TRUE), thresholds = c(lower = -347,
+                                                        higher = 6157))
+    expect_equal(.fenceValues(flag, c(10, 9000)),
+                    c(lower = 0, higher = 6157))
+    # a metric that can be negative keeps its fence
+    expect_equal(.fenceValues(flag, c(-5, 3))[["lower"]], -347)
+    expect_null(.fenceValues(c(TRUE, FALSE), c(1, 2)))
+    spe <- .makeTestSPE()
+    spe$total_outlier_mc <- structure(spe$total > 1e9,
+        thresholds = c(lower = -50, higher = 1e9))
+    p <- .generateOutput(SpatialQCPanel(Metric = "total"), spe)
+    v <- unlist(lapply(p$layers, function(l)
+        if (inherits(l$geom, "GeomVline")) l$data$x))
+    expect_true(all(v >= 0))
+})
