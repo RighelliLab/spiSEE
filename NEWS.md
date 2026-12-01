@@ -1,9 +1,5 @@
-# spiSEE 0.99.4
+# spiSEE 0.99.5
 
-* Cell polygons are drawn only when the plotted selection has at most
-  10,000 cells (option `spiSEE.polygon_max`); above that the panels draw
-  centroids and say so in a caption. Large point layers are rasterised
-  (ggrastr, if installed) so exported PDFs stay small.
 * Saved regions: a selection applied on the overview map can be saved
   under a name, shown again or deleted; regions can also be given at
   launch (`spiSEE(regions = ...)`).
@@ -26,10 +22,13 @@
   violins of the per-cell log-expression, or as the Moran's I ranks of the
   spatially variable genes in every region (the chosen genes added and
   labelled in bold); export as PDF and CSV. Part of the analysis layout.
-* Cell polygons are drawn by default whenever the dataset has them
-  (previously only up to 20,000 cells), in the spatial plots and niche
-  maps; the maps of local Moran's I and local clusters also draw the
-  polygons. The statistics are unchanged (k-NN graph on the centroids).
+* Cell polygons are drawn by default whenever the dataset has them, in
+  the spatial plots, the niche maps and the maps of local Moran's I and
+  local clusters, as long as the plotted selection has at most 10,000
+  cells (option `spiSEE.polygon_max`); above that the panels draw
+  centroids and say so in a caption. Large point layers are rasterised
+  (ggrastr, if installed) so exported PDFs stay small. The statistics are
+  unchanged (k-NN graph on the centroids).
 * `spiSEE(colours = )`: choose the colours of some categories (for
   example cell types); used in every panel, the others keep the default
   colours. Category colours now also apply when cells are drawn as points
@@ -49,6 +48,41 @@
   (from scuttle functions called inside SpaceTrooper) are hidden in the
   QC chunk.
 * Polygon checkbox label: "slower on large regions".
+* Overview map: much faster with large datasets and selections (cell ids
+  and coordinates are sent to the browser as vectors; a 12,500-cell
+  selection on 90,000 cells had held up every panel for minutes). Above
+  50,000 cells (option `spiSEE.map_points`) the hover layer holds an
+  even subset of cells; box and lasso selections still take every cell.
+* Overview map: lasso selection next to the box; the highlight no longer
+  waits for the next interaction.
+* Spatial plots and FOV zoom: axes in micrometres from the section's
+  corner (CosMx pixels converted, Xenium already in micrometres), about
+  four breaks, and one scale bar with a single label. FOV zoom draws the
+  chosen FOVs' cells itself.
+* L-functions computed with spatstat (replacing spatialFDA): cell types
+  can be chosen (`LTypes`), the plot shows L(r) - r with the radius in
+  micrometres, and an optional band from 39 simulations of complete
+  spatial randomness (`LEnvelope`), with its edges outlined.
+* Captions warn when a join-count, L-function or niche result rests on
+  fewer than 200 cells or a cell type with fewer than 10.
+* Plots readable in narrow panels: legends under the plot, wrapped
+  labels, heatmap labels sized to their number. Wider default panels for
+  niches, region panels (8 columns) and FOV zoom (12).
+* Organize panels offers iSEE's own panels again (reduced dimensions,
+  feature assays, column data, tables).
+* Per-FOV QC summary readable with 130 FOVs (medians and interquartile
+  ranges above 30 FOVs) and each metric names its scale.
+* QC histograms: the lower outlier fence is clamped at 0 for metrics that
+  are never negative. QC metrics without any value are not offered.
+* Niche names use only cell types making up at least 5% of the niche and
+  are distinct; the niche panel shows a banner when the result shown is
+  not that of the current selection.
+* QC flags are never the default cell-type column; without a cell-type
+  annotation, Region Comparison offers the gene statistics only.
+* Saved regions: export and import as CSV, `spiSEE(regions = "file.csv")`;
+  saving under an existing name asks for a second press.
+* Colour-by menu grouped into Annotation, QC and Genes; columns of colour
+  codes are not offered.
 
 # spiSEE 0.99.3
 
