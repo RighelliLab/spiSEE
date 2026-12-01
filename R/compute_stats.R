@@ -290,7 +290,8 @@ NULL
         # Values are unreadable beyond ~15 types; the colours remain.
         display_numbers = nrow(z) <= 15, number_format = "%.1f",
         na_col = "grey90", angle_col = 90,
-        fontsize_col = .heatmapFont(ncol(z)), fontsize_row = .heatmapFont(nrow(z)),
+        fontsize_col = .heatmapFont(ncol(z)),
+        fontsize_row = .heatmapFont(nrow(z)),
         main = paste(c(sprintf("Co-occurrence (join-count z, k = %d)", k),
             if (!is.null(note)) strwrap(note, 50)), collapse = "\n"),
         silent = TRUE)

@@ -217,7 +217,7 @@ The statistics panel offers:
 | Join-count statistics of the cell types | `joincount_plot` |
 | Cell-type co-occurrence heatmap | `joincount_heatmap_plot` |
 | L-function of one cell type (chosen, or the most frequent) | `lest_plot` |
-| L-cross function of two cell types (chosen, or the most frequent) | `lcross_plot` |
+| L-cross function of two cell types (chosen or most frequent) | `lcross_plot` |
 
 Moran's I and local clusters come from `r BiocStyle::Biocpkg("Voyager")`,
 the L-functions from `r BiocStyle::CRANpkg("spatstat.explore")`.

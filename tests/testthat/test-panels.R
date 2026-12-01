@@ -217,7 +217,8 @@ test_that("spatial axes start at 0, in micrometres when known", {
     p <- .generateOutput(SpatialPlotPanel(ColorBy = "SingleR_label",
                                             UsePolygons = FALSE), spe)
     b <- ggplot2::ggplot_build(p)
-    xl <- as.character(stats::na.omit(b$layout$panel_params[[1]]$x$get_labels()))
+    xl <- b$layout$panel_params[[1]]$x$get_labels()
+    xl <- as.character(stats::na.omit(xl))
     expect_identical(xl[1], "0")
     expect_lte(length(xl), 6L)
     expect_match(p$scales$get_scales("x")$name, "\u00b5m")

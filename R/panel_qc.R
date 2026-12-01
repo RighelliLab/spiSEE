@@ -256,7 +256,7 @@ setMethod(".generateOutput", "FOVStatsPanel", function(x, se, ...) {
                             vjust = 0.5, hjust = 1, size = 8),
                         panel.grid.minor = ggplot2::element_blank(),
                         plot.caption = ggplot2::element_text(size = 9,
-                                                            colour = "grey40")) +
+                            colour = "grey40")) +
         ggplot2::labs(x = "FOV", y = "Value (scale in each title)",
                         title = "QC metrics per field of view",
                         caption = paste(strwrap(what, 70), collapse = "\n"))
